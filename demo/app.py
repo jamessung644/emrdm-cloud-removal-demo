@@ -6,7 +6,8 @@ Only the Python standard library is used for the server (no new packages in .ven
 
 /api/stream runs the selected models on the same input with the same seed (same noise), one sampler update at a
 time and alternating between models, and sends every intermediate state to the page as soon as it exists
-(one JSON object per line).
+(one JSON object per line). A 'work' event goes out right before each piece of work starts (waiting for another
+run, loading a model, computing a step), so the page's "AI is running" display follows the real state.
 """
 import argparse, base64, io, json, sys, threading, time, traceback, webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -15,7 +16,9 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from engine import METHODS, MODEL_FILES, ROOT, SEED_STEP, Engine, png, psnr4, restore_steps, to_uint8
+from engine import (METHODS, MODEL_FILES, PAPER_STEPS, ROOT, SEED_STEP, Engine, kind_of, png, psnr4, restore_steps,
+                    to_uint8)
+from extra_models import kinds, load_input, restore_three_steps
 
 DEMO = ROOT / 'demo'
 CUHK_TEST = ROOT / 'data' / 'CUHK-CR1' / 'test'
@@ -52,7 +55,7 @@ def examples():
         name, region = NAMES.get(f.parent.name, (s['place'], ''))
         out.append({'id': 's2:' + f.parent.name, 'title': name, 'region': region, 'tag': 'Sentinel-2 · 10 m/pixel · from the internet',
                     'subtitle': f"Cloudy {s['cloudy']['date']} · clear {s['clear']['date']} ({s['days_apart']} days apart)",
-                    'kind': 'sentinel2', 'source': s})
+                    'kind': 'sentinel2', 'source': s, 'extra': kinds(f.parent.name)})
     for sid, note in CUHK_SCENES:
         if (CUHK_TEST / 'rgb_cloud' / f'{sid}.png').exists():
             out.append({'id': 'cuhk:' + sid, 'title': f'CUHK-CR1 #{sid}', 'region': note,
@@ -118,6 +121,8 @@ def run(req):
     """Single model, whole result at once (kept for scripts; the page uses /api/stream)."""
     cloudy, ref, _, scene, eff_seed, notes = prepare(req)
     model, method = req.get('model', 'ours_s3407'), req.get('method', 'mean4')
+    if kind_of(model) != 'photo':
+        raise ValueError('This model runs only on the page (/api/stream).')
     r = engine.run(cloudy, model, method=method, seed=eff_seed)
     inp, out = r['input'], r['output']
     res = {'images': {}, 'info': {'device': engine.device, 'model': model, 'method': method, 'sampling_seed': eff_seed,
@@ -133,6 +138,51 @@ def run(req):
     return res
 
 
+class Job:
+    """One model's input, number of steps and display for this run."""
+
+    def __init__(self, model, req, cloudy, steps):
+        self.model, self.kind = model, kind_of(model)
+        self.steps = PAPER_STEPS[self.kind] if steps == 4 else steps   # '4' on the page means the paper setting
+        self.info = {'id': model, 'label': MODEL_FILES[model][0], 'kind': self.kind, 'steps': self.steps}
+        self.view = to_uint8
+        if self.kind == 'photo':
+            self.tensors = (cloudy,)
+            return
+        src = req['source']; place = src.get('id', '').partition(':')[2]
+        if src['type'] != 'example' or self.kind not in kinds(place):
+            raise ValueError(f'{MODEL_FILES[model][0]} has no prepared input for this image.')
+        d = load_input(self.kind, place)
+        self.tensors, self.view = d['tensors'], d['view']
+        self.info.update(input=self.urls(d['input'], split), ref=self.urls(d['ref'], split), ref_label=d['ref_label'],
+                         figs=[{'src': jpg_url(a, 92), 'cap': cap} for a, cap in d['figs']])
+
+    def generator(self, seed):
+        net = engine.models[self.model]
+        if self.kind == 'three':
+            return restore_three_steps(net, self.tensors[0], seed=seed, num_steps=self.steps)
+        cond = self.tensors[1] if self.kind == 'radar' else None
+        return restore_steps(net, self.tensors[0], seed=seed, num_steps=self.steps, cond=cond)
+
+    def urls(self, img, how=split_jpg):
+        """The three-photo model gives no near-infrared band, so its 'nir' picture is null."""
+        if self.kind == 'three':
+            img = img[..., [0, 1, 2, 0]]
+        rgb, nir = how(img)
+        return {'rgb': rgb, 'nir': None if self.kind == 'three' else nir}
+
+
+NOTES = {
+    'radar': 'Photo + radar (exploratory): the authors’ weights. It reads the photo before atmospheric correction (13 bands) and a '
+             'Sentinel-1 radar image. In our check it cleared only semi-transparent cloud. Under dense cloud the picture is blurry '
+             'and should not be trusted: painting the cloud with the mean color already gave a large part of the gain, and '
+             'radar from another place scored almost the same.',
+    'three': '3 photos (exploratory): the authors’ weights. It reads surface reflectance from three dates, where the cloud sits in '
+             'different places. With this input it met the criterion we had set, but with photos before atmospheric correction it '
+             'turned orange and did not. So we claim neither that it removes thick cloud nor that it cannot.',
+    'mixed': 'Each kind of model reads different data and has its own brightness scale. Compare shapes, not colors.'}
+
+
 def stream(req):
     """Generator of page events. Models alternate update by update and share the seed, so they start from the same noise."""
     available = {m['id'] for m in engine.model_list() if m['available']}
@@ -144,11 +194,17 @@ def stream(req):
     if steps not in (4, 8, 16, 32):
         raise ValueError('Steps must be one of 4, 8, 16, 32.')
     cloudy, ref, ref_label, scene, eff_seed, notes = prepare(req)
+    jobs = {m: Job(m, req, cloudy, steps) for m in models}
+    used = {j.kind for j in jobs.values()}
+    if len([m for m in models if jobs[m].kind == 'photo']) >= 2:
+        notes.insert(0, 'Both one-photo models start from the same input and the same noise (same seed), so their differences '
+                        'come from the weights.')
+    notes += [NOTES[k] for k in ('radar', 'three') if k in used] + ([NOTES['mixed']] if len(used) > 1 else [])
     if steps != 4:
-        notes.append(f'{steps} steps is not the paper setting (4 steps). The animation is smoother, '
-                     'but results and scores differ from the 4-step setting.')
+        notes.append(f'{steps} steps is not the paper setting ({" and ".join(sorted({str(PAPER_STEPS[k]) for k in used}))} steps). '
+                     'The animation is smoother, but results and scores differ from the paper setting.')
     inp = to_uint8(cloudy)
-    start = {'type': 'start', 'models': [{'id': m, 'label': MODEL_FILES[m][0]} for m in models], 'samples': samples, 'steps': steps,
+    start = {'type': 'start', 'models': [jobs[m].info for m in models], 'samples': samples, 'steps': steps,
              'seed': eff_seed, 'member_seeds': [eff_seed + j * SEED_STEP for j in range(samples)], 'device': engine.device, 'notes': notes,
              'input': dict(zip(('rgb', 'nir'), split(inp))), 'ref': dict(zip(('rgb', 'nir'), split(ref))) if ref is not None else None,
              'ref_label': ref_label}
@@ -156,34 +212,44 @@ def stream(req):
         start['psnr_input'] = round(psnr4(inp, ref), 3)
     yield start
     t_all = time.time(); finals = {}
-    with engine.lock:
+    while not engine.lock.acquire(timeout=1):   # another tab is using the model
+        yield {'type': 'work', 'phase': 'wait'}
+    try:
         for m in models:
             if m not in engine.models:
-                yield {'type': 'status', 'text': f'Loading {MODEL_FILES[m][0]}…'}
+                yield {'type': 'work', 'phase': 'load', 'model': m}
                 engine.model(m)
         total = {m: None for m in models}; secs = {m: 0.0 for m in models}
         for j in range(samples):
-            gens = {m: restore_steps(engine.models[m], cloudy, seed=eff_seed + j * SEED_STEP, num_steps=steps) for m in models}
-            for k in range(steps + 1):
+            gens = {m: jobs[m].generator(eff_seed + j * SEED_STEP) for m in models}
+            for k in range(max(job.steps for job in jobs.values()) + 1):
                 for m in models:
+                    if k > jobs[m].steps:
+                        continue
+                    if k > 0:   # step 0 is only the starting noise
+                        yield {'type': 'work', 'phase': 'compute', 'model': m, 'sample': j + 1, 'step': k}
                     t0 = time.time(); rec = next(gens[m]); dt = time.time() - t0; secs[m] += dt
                     ev = {'type': 'frame', 'model': m, 'sample': j + 1, 'step': k, 'sigma': round(rec['sigma'], 4), 'seconds': round(dt, 2)}
-                    ev['state'] = dict(zip(('rgb', 'nir'), split_jpg(to_uint8(rec['state']))))
-                    ev['estimate'] = dict(zip(('rgb', 'nir'), split_jpg(to_uint8(rec['estimate'])))) if rec['estimate'] is not None else None
+                    job = jobs[m]
+                    ev['state'] = job.urls(job.view(rec['state']))
+                    ev['estimate'] = job.urls(job.view(rec['estimate'])) if rec['estimate'] is not None else None
                     yield ev
                     if rec['final'] is not None:
                         total[m] = rec['final'] if total[m] is None else total[m] + rec['final']
-                        mean8 = to_uint8(total[m] / (j + 1))
-                        done = {'type': 'sample_done', 'model': m, 'sample': j + 1, 'samples': samples, 'mean': dict(zip(('rgb', 'nir'), split(mean8)))}
+                        mean8 = job.view(total[m] / (j + 1))
+                        done = {'type': 'sample_done', 'model': m, 'sample': j + 1, 'samples': samples, 'mean': job.urls(mean8, split)}
                         if scene is not None:
                             done['psnr'] = round(psnr4(mean8, ref), 3)
                         yield done
         for m in models:
-            finals[m] = to_uint8(total[m] / samples)
+            finals[m] = jobs[m].view(total[m] / samples)
             yield {'type': 'model_done', 'model': m, 'seconds': round(secs[m], 1),
                    'psnr': round(psnr4(finals[m], ref), 3) if scene is not None else None}
-    if len(models) >= 2:
-        a, b = models[0], models[1]
+    finally:
+        engine.lock.release()
+    pair = [m for m in models if jobs[m].kind == 'photo']
+    if len(pair) >= 2:
+        a, b = pair[:2]
         diff = np.clip(np.abs(finals[a].astype(int) - finals[b].astype(int)) * 4, 0, 255).astype(np.uint8)
         yield {'type': 'diff', 'a': a, 'b': b, 'label': f'|{MODEL_FILES[a][0].split(" (")[0]} − {MODEL_FILES[b][0].split(" (")[0]}| ×4',
                'image': dict(zip(('rgb', 'nir'), split(diff))), 'mean_abs': round(float(np.abs(finals[a].astype(float) - finals[b]).mean()), 2)}

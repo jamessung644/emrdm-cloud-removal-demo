@@ -73,6 +73,14 @@ PSNR in dB / SSIM / LPIPS on the test set. Four sampling steps, average of three
 
 Training: 534 image pairs, 500 epochs (22,500 updates), batch size 12, learning rate 1e-4, one NVIDIA RTX 2000 Ada.
 
+### A later model, not in this demo
+
+I then trained on CUHK-CR2 (thick clouds) first and on CUHK-CR1 after that, with the same 22,500 updates. On the 114 images without duplicates, two training runs scored 26.224 and 26.185 dB. Three runs of the first recipe scored 26.060 to 26.110 dB. The average gain is +0.114 dB (95% interval +0.061 to +0.165).
+
+- The score on all 134 images did not rise (-0.013 dB). The new models score about 1 dB lower on the 16 copies of training images.
+- They use more training data than the paper, so this does not show that they are better than the paper's model.
+- **The weights in this repository are the first model** (seed 3407), not the later one.
+
 ### Compare with the authors' weights (optional)
 
 ```bash
@@ -80,6 +88,32 @@ Training: 534 image pairs, 500 epochs (22,500 updates), batch size 12, learning 
 ```
 
 This downloads 626 MB from the authors' Google Drive. Restart the demo, and both models run side by side from the same noise.
+
+### Photo + radar and 3 photos (optional, exploratory)
+
+The authors also released two models that read more than one photo. The demo can run them on the included places.
+
+| Model | Extra input | Places | Download |
+|---|---|---|---|
+| Photo + radar (SEN12MS-CR weights) | a Sentinel-1 radar image and 13 bands | all four | `get_weights.py --radar`, 626 MB |
+| 3 photos (Sen2_MTC_New weights) | two more photos from other dates | Taipei, Yunlin, Zhongli | `get_weights.py --three`, 2.4 GB |
+
+These are small tests, not proof that thick clouds can be removed. In my check the radar model cleared only semi-transparent cloud, and radar from another place scored almost the same. Both are the authors' weights, not trained by me.
+
+Scores of the 3-photo model under thick clouds (PSNR in dB, average of four noise seeds, Sentinel-2 L2A photos):
+
+| Input | Taipei | Yunlin | Zhongli |
+|---|---|---|---|
+| Cloudy photo, no model | 13.89 | 19.10 | 12.35 |
+| Clouds painted with the average color, no model | 22.34 | 24.89 | 23.18 |
+| **Three dates, RGB + NIR** | 27.02 | 26.39 | 27.05 |
+| The same cloudy photo three times | 23.09 | 28.31 | 24.07 |
+| Three dates, red band instead of NIR | 26.45 | 26.11 | 26.98 |
+
+- The model scores 7 to 15 dB above the cloudy photo, but painting the clouds with one color already adds 6 to 11 dB.
+- The extra dates helped in Taipei and Zhongli, but not in Yunlin.
+- This test does not show that the gain comes from NIR. That would need a model trained without it.
+- With photos not corrected for the atmosphere (L1C), only Taipei passed the rule I set in advance. That rule also asked the model to beat the radar model.
 
 ## How it works
 
@@ -89,6 +123,8 @@ The model has 39.13 million parameters and reads four bands: red, green, blue an
 |---|---|
 | `demo/app.py`, `demo/engine.py`, `demo/static/` | Local web page and server (Python standard library only) |
 | `emrdm_network.py`, `emrdm_inference.py` | Network and sampler |
+| `emrdm_sar.py`, `emrdm_mtc.py`, `demo/extra_models.py` | The optional radar and 3-photo models |
+| `demo/extra_inputs/` | Their prepared Sentinel-1 and Sentinel-2 inputs |
 | `image_io.py` | Image loading for the CUHK-CR1 format |
 | `get_weights.py` | Downloads the weights and checks their SHA-256 |
 
@@ -108,7 +144,7 @@ A student project by [Suhan Sung](https://jamessung644.github.io/mypage/), an ex
 
 ## License and credits
 
-- **Code:** AGPL-3.0, the same license as EMRDM. `emrdm_network.py` and `emrdm_inference.py` are adapted from [Ly403/EMRDM](https://github.com/Ly403/EMRDM), commit `257d2a1`. Changes: the code was reduced to single-image inference, and the NATTEN attention was rewritten in plain PyTorch so that it runs without CUDA.
+- **Code:** AGPL-3.0, the same license as EMRDM. `emrdm_network.py`, `emrdm_inference.py`, `emrdm_sar.py` and `emrdm_mtc.py` are adapted from [Ly403/EMRDM](https://github.com/Ly403/EMRDM), commit `257d2a1`. Changes: the code was reduced to single-image inference, and the NATTEN attention was rewritten in plain PyTorch so that it runs without CUDA.
 - **Training data:** CUHK-CR1 by [Sui et al., 2024](https://github.com/littlebeen/DDPM-Enhancement-for-Cloud-Removal). The dataset is not included here, and its page does not state a license. Please check with its authors before you use the weights for anything other than study or research.
 - **Example images:** contain modified Copernicus Sentinel data 2026. Dates and product IDs are in each `source.json`.
 - **University logos** (`docs/logos/`) belong to the two universities and are not covered by the AGPL license. They only show the author's affiliation. Remove them if you reuse this repository.

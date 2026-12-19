@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from emrdm_inference import load_model, residual_denoise, restore   # noqa: E402
 from image_io import read_pair                                      # noqa: E402
+from extra_models import LOADERS                                    # noqa: E402
 
 SEED_STEP = 10_000_000
 METHODS = {'default': 1, 'mean4': 4}
@@ -29,20 +30,34 @@ MODEL_FILES = {
                    'Trained from scratch on CUHK-CR1 (500 epochs, EMA weights). Chosen as our main model before the test evaluation.'),
     'official': ('Official EMRDM (released weights)', ROOT / 'assets' / 'cuhk-cr1.ckpt',
                  'CUHK-CR1 weights released by the EMRDM authors (for comparison).'),
+    'radar': ('Photo + radar (official SEN12MS-CR weights)', ROOT / 'assets' / 'sen12mscr' / 'sen12mscr.ckpt',
+              'One cloudy photo (13 bands) and a Sentinel-1 radar image. Only for the four prepared places. Exploratory.'),
+    'three': ('3 photos (official Sen2_MTC_New weights)', ROOT / 'assets' / 'sen2mtcnew' / 'sen2mtcnew.ckpt',
+              'Three photos of the same place on different dates. Only for Taipei, Yunlin and Zhongli. Exploratory.'),
 }
+KIND = {'radar': 'radar', 'three': 'three'}            # every other model reads one RGB + NIR photo ('photo')
+PAPER_STEPS = {'photo': 4, 'radar': 5, 'three': 5}     # num_steps of the official test configurations
+SEC_PER_STEP = {'photo': 1.9, 'radar': 1.9, 'three': 0.6}   # measured on an Apple M5 (MPS), for the time estimate only
+
+
+def kind_of(key):
+    return KIND.get(key, 'photo')
 
 
 @torch.inference_mode()
-def restore_steps(model, cloudy, seed=3407, num_steps=None):
+def restore_steps(model, cloudy, seed=3407, num_steps=None, cond=None):
     """emrdm_inference.restore, one Euler update at a time (same operations, same random draws in the same order).
 
     Yields step 0 (the starting state) and then one record per update:
       state    - sampler state in image units (s * x), as in restore(..., return_trace=True)
       estimate - the denoiser's clear-image estimate used for that update (None at step 0)
       final    - the restored image (only on the last update; identical to restore())
+    cond is what the network reads next to the noisy state. It is the cloudy image itself, except for the radar
+    model, which also gets the radar image (then this equals emrdm_sar.sample).
     """
     device = next(model.parameters()).device
     cloudy = cloudy.to(device=device, dtype=torch.float32)
+    cond = cloudy if cond is None else cond.to(device=device, dtype=torch.float32)
     config = model.test_config
     alpha = config['sigma_st_config']['params']['alpha']
     scaling = config['denoiser_config']['params']['scaling_config']['params']
@@ -74,7 +89,7 @@ def restore_steps(model, cloudy, seed=3407, num_steps=None):
         if gamma > 0:
             eps = noise() * sampler['s_noise']
             x = x + ((1-st_hat)/st_hat - (1-st)/st) * cloudy + eps * (sigma_hat**2 - sigma**2).sqrt()
-        denoised = residual_denoise(model, x, cloudy, sigma_hat, st_hat, scaling)
+        denoised = residual_denoise(model, x, cond, sigma_hat, st_hat, scaling)
         st_derivative = -alpha / (1 + alpha * sigma_hat) ** 2
         direction = (-st_derivative / st_hat**2) * cloudy - (denoised + (1-st_hat)/st_hat * cloudy - x) / sigma_hat
         x = x + (next_sigma - sigma_hat) * direction
@@ -128,11 +143,13 @@ class Engine:
                 MODEL_FILES[key] = (p.stem, p, 'Extra checkpoint (demo/models)')
 
     def model_list(self):
-        return [{'id': k, 'label': v[0], 'note': v[2], 'available': v[1].exists()} for k, v in MODEL_FILES.items()]
+        return [{'id': k, 'label': v[0], 'note': v[2], 'available': v[1].exists(), 'kind': kind_of(k),
+                 'steps': PAPER_STEPS[kind_of(k)], 'sec': SEC_PER_STEP[kind_of(k)]} for k, v in MODEL_FILES.items()]
 
     def model(self, key):
         if key not in self.models:
-            self.models[key] = load_model(str(MODEL_FILES[key][1]), device=self.device)
+            loader = LOADERS.get(kind_of(key), load_model)
+            self.models[key] = loader(str(MODEL_FILES[key][1]), device=self.device)
         return self.models[key]
 
     # ---- inputs: each returns (cloudy tensor, reference uint8 HxWx4 or None, notes)

@@ -1,0 +1,45 @@
+{
+ "place": "Taipei, Taiwan",
+ "crs": "EPSG:32651",
+ "grid_upper_left": [
+  349410,
+  2771470
+ ],
+ "size_px": 256,
+ "pixel_m": 10,
+ "radar_model": {
+  "s2_l1c": "13 bands B1..B12, reflectance x 10000 before atmospheric correction, 2026-08-17",
+  "s1_db": "Sentinel-1 GRD VV and VH in dB, 2026-08-15",
+  "clear_l1c": "B4, B3, B2, B8, 2026-05-31",
+  "s2_index": "20260817T022531_20260817T023520_T51RUH",
+  "clear_index": "20260531T023141_20260531T023557_T51RUH",
+  "s1_ids": [
+   "S1D_IW_GRDH_1SDV_20260815T100057_20260815T100122_004135_0078F7_2259"
+  ],
+  "radar_date": "2026-08-15",
+  "radar_days_from_cloudy": -1.69,
+  "cloudy_date": "2026-08-17",
+  "clear_date": "2026-05-31"
+ },
+ "three_photo_model": {
+  "three_l2a": "3 dates x (B4, B3, B2, B8), surface reflectance x 10000",
+  "dates": [
+   "2026-08-17",
+   "2026-08-02",
+   "2026-07-18"
+  ],
+  "days_from_date0": [
+   0,
+   -15,
+   -30
+  ],
+  "ids": [
+   "S2C_51RUH_20260817_0_L2A",
+   "S2B_51RUH_20260802_0_L2A",
+   "S2C_51RUH_20260718_0_L2A"
+  ],
+  "clear_date": "2026-05-31"
+ },
+ "source": "Google Earth Engine: COPERNICUS/S2_HARMONIZED, COPERNICUS/S2_SR_HARMONIZED, COPERNICUS/S1_GRD",
+ "license": "Copernicus Sentinel data, free and open (contains modified Copernicus Sentinel data)"
+}

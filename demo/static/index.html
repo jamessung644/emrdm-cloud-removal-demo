@@ -30,6 +30,10 @@ input[type=range] { accent-color:var(--accent); }
 .badge { margin-left:auto; display:inline-flex; align-items:center; gap:7px; padding:4px 11px; border:1px solid var(--line); border-radius:999px; font-size:12px; color:var(--fg2); white-space:nowrap; }
 .bdot { width:7px; height:7px; border-radius:50%; background:var(--line2); }
 .badge.on .bdot { background:#22c55e; box-shadow:0 0 0 3px rgba(34,197,94,.18); }
+#deviceState::before { content:"· "; }
+#deviceState:empty { display:none; }
+.badge.busy { border-color:var(--accent); background:var(--accent-bg); color:var(--accent-d); font-weight:600; }
+.badge.busy .bdot { background:var(--accent); box-shadow:none; animation:pulse 1s ease-in-out infinite; }
 
 /* image strip */
 .pick { padding-top:14px; }
@@ -94,17 +98,27 @@ input[type=range] { accent-color:var(--accent); }
 .run.stop:hover { background:var(--well); }
 .run.stop::before { content:""; display:inline-block; width:12px; height:12px; margin-right:8px; vertical-align:-2px; border:2px solid var(--line2); border-top-color:var(--accent); border-radius:50%; animation:spin .9s linear infinite; }
 @keyframes spin { to { transform:rotate(360deg); } }
+@keyframes pulse { 50% { opacity:.25; } }
 
 /* stage */
 .stage { padding-bottom:40px; }
 .stagebar { display:flex; flex-wrap:wrap; align-items:center; gap:8px 18px; min-height:56px; padding-top:12px; padding-bottom:4px; }
-.statusbox { min-width:0; max-width:46%; }
+.stagebar.live { margin-top:12px; padding:10px 14px; border:1px solid #f3b6bf; border-radius:12px; background:var(--accent-bg); }
+.statusbox { display:flex; align-items:center; gap:12px; min-width:0; max-width:46%; }
+.statusbox > div { min-width:0; }
+.livespin { flex:none; width:24px; height:24px; border:3px solid #f3b6bf; border-top-color:var(--accent); border-radius:50%; animation:spin .9s linear infinite; }
 .status { font-size:13px; color:var(--fg2); }
 .status.err { color:var(--accent); font-weight:600; }
+.status.ok::before { content:"✓ "; color:var(--ok); font-weight:700; }
+.stagebar.live .status { font-size:15px; font-weight:650; color:var(--accent-d); }
 .runinfo { font-size:12px; color:var(--muted); }
 .progwrap { flex:1; display:flex; align-items:center; gap:12px; min-width:220px; }
 .progress { flex:1; height:6px; border-radius:99px; background:var(--well); overflow:hidden; }
 .progress > div { width:0; height:100%; background:var(--accent); transition:width .3s; }
+.stagebar.live .progress { position:relative; height:8px; background:#f6d5da; }
+.stagebar.live .progress::after { content:""; position:absolute; inset:0; width:30%; background:linear-gradient(90deg, transparent, rgba(255,255,255,.75), transparent); animation:shimmer 1.4s linear infinite; }
+@keyframes shimmer { from { transform:translateX(-100%); } to { transform:translateX(335%); } }
+.stagebar.live .prog { color:var(--fg2); font-weight:600; }
 .prog { font-size:12.5px; color:var(--muted); white-space:nowrap; font-variant-numeric:tabular-nums; }
 
 .empty { display:flex; flex-wrap:wrap; align-items:center; gap:28px; margin-top:10px; padding:22px; border:1px solid var(--line); border-radius:16px; background:linear-gradient(180deg, #fafafa, #fff); }
@@ -146,6 +160,16 @@ input[type=range] { accent-color:var(--accent); }
 .cmprange::-webkit-slider-thumb { -webkit-appearance:none; width:2px; height:100%; }
 .tag { position:absolute; z-index:2; max-width:calc(100% - 16px); padding:3px 9px; border-radius:999px; background:rgba(24,24,27,.62); color:#fff; font-size:12px; line-height:1.35; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; pointer-events:none; -webkit-backdrop-filter:blur(4px); backdrop-filter:blur(4px); }
 .tl { top:8px; left:8px; } .tr { top:8px; right:8px; } .bl { bottom:8px; left:8px; }
+/* "AI working" marks on the large image of the model that is computing right now */
+.scan { position:absolute; inset:0; z-index:1; display:none; pointer-events:none; }
+.scan::after { content:""; position:absolute; left:0; right:0; top:0; height:26%; border-bottom:2px solid rgba(255,255,255,.9); background:linear-gradient(transparent, rgba(255,255,255,.28)); }
+.big.working .scan { display:block; animation:scan 1.9s linear infinite; }
+@keyframes scan { from { transform:translateY(-26%); } to { transform:translateY(100%); } }
+.workpill { position:absolute; z-index:2; top:8px; right:8px; display:inline-flex; align-items:center; gap:7px; padding:4px 11px; border-radius:999px; background:rgba(255,255,255,.92); color:var(--fg2); font-size:12.5px; font-weight:650; line-height:1.35; white-space:nowrap; pointer-events:none; box-shadow:0 1px 4px rgba(0,0,0,.3); }
+.big.cmpview .workpill { top:auto; right:auto; bottom:8px; left:8px; }
+.big.working .workpill { background:var(--c); color:#fff; }
+.big.working .workpill::before { content:""; width:8px; height:8px; border-radius:50%; background:#fff; animation:pulse 1s ease-in-out infinite; }
+.big:not(.cmpview) .workpill:not([hidden]) ~ .viewtag { max-width:calc(100% - 170px); }
 .waitmsg { position:absolute; inset:0; display:grid; place-items:center; padding:20px; text-align:center; font-size:13.5px; font-weight:600; color:var(--fg2); }
 .timeline { display:flex; gap:6px; padding:9px 0 3px; }
 .timeline.clickable { cursor:pointer; }
@@ -156,6 +180,7 @@ input[type=range] { accent-color:var(--accent); }
 .tseg.got { background:var(--c); opacity:.4; }
 .tseg.cur { background:var(--c); }
 .timeline:not(.dense) .tseg.cur { transform:scaleY(1.7); }
+.tseg.now { background:var(--c); animation:pulse 1s ease-in-out infinite; }
 .minis { flex:none; display:flex; flex-direction:column; gap:8px; width:calc((var(--B) - 16px) / 3); }
 .mini { position:relative; display:block; width:100%; aspect-ratio:1; padding:0; border:0; border-radius:10px; overflow:hidden; background:var(--well); cursor:pointer; box-shadow:0 0 0 1px var(--line); transition:box-shadow .15s; }
 .mini:hover { box-shadow:0 0 0 2px var(--line2); }
@@ -182,7 +207,12 @@ input[type=range] { accent-color:var(--accent); }
 .notes { align-self:start; margin:0; padding:12px 16px 12px 32px; border:1px solid var(--line); border-radius:12px; background:#fafafa; font-size:13px; line-height:1.6; color:var(--fg2); }
 .notes li + li { margin-top:4px; }
 
-@media (min-width:901px) { .view { --Bmax:max(260px, calc(100vh - 330px)); } }
+@media (min-width:901px) {
+  .view { --Bmax:max(260px, calc(100vh - 330px)); }
+  .cols[data-n="3"] .view, .cols[data-n="4"] .view, .cols[data-n="5"] .view { --B:100cqw; flex-direction:column; }
+  .cols[data-n="3"] .minis, .cols[data-n="4"] .minis, .cols[data-n="5"] .minis { flex-direction:row; width:var(--B); }
+  .cols[data-n="3"] .mini, .cols[data-n="4"] .mini, .cols[data-n="5"] .mini { flex:1 1 0; width:auto; min-width:0; }
+}
 @media (max-width:900px) {   /* keep the models side by side; the small pictures move under the large one */
   .view, .col.mirror .view { --B:100cqw; flex-direction:column; }
   .minis { flex-direction:row; width:var(--B); }
@@ -192,9 +222,21 @@ input[type=range] { accent-color:var(--accent); }
   .statusbox { flex-basis:100%; max-width:100%; }
 }
 @media (max-width:600px) { .cols { grid-template-columns:1fr; } }
+@container (max-width:290px) {   /* three or four models in a narrow window */
+  .big:not(.cmpview) .workpill { top:auto; bottom:38px; right:auto; left:8px; }
+  .big:not(.cmpview) .workpill:not([hidden]) ~ .viewtag { max-width:calc(100% - 16px); }
+  .ml { padding:14px 5px 4px; font-size:10px; }
+}
+@media (prefers-reduced-motion:reduce) {   /* the words and the running clock still show that it is working */
+  .scan { display:none !important; }
+  .livespin, .run.stop::before, .badge.busy .bdot, .workpill::before, .tseg.now, .stagebar.live .progress::after { animation:none !important; }
+}
 @media (max-width:640px) {
   .wrap { padding-left:14px; padding-right:14px; }
   .brand p { display:none; }
+  #deviceState::before { content:none; }
+  .badge.busy #deviceText { display:none; }   /* room for the title: only "running" or "waiting" */
+  .stagebar.live .progwrap { flex-basis:100%; }
   .runbox { width:100%; margin-left:0; }
   .run { flex:1; }
 }
@@ -207,7 +249,7 @@ input[type=range] { accent-color:var(--accent); }
       <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#c8102e"/><path d="M11.2 22.5h10.3a4.2 4.2 0 0 0 .4-8.38a5.6 5.6 0 0 0-10.7 1.2a3.6 3.6 0 0 0 0 7.18z" fill="#fff"/></svg>
       <div><h1>EMRDM Cloud Removal Demo</h1><p>Remove thin clouds from a satellite image and watch every sampling step as it is computed.</p></div>
     </div>
-    <span class="badge" id="device"><i class="bdot"></i><span id="deviceText">Checking device…</span></span>
+    <span class="badge" id="device"><i class="bdot"></i><span id="deviceText">Checking device…</span><span id="deviceState"></span></span>
   </div>
 </header>
 
@@ -246,8 +288,8 @@ input[type=range] { accent-color:var(--accent); }
 </section>
 
 <main class="wrap stage">
-  <div class="stagebar">
-    <div class="statusbox"><div class="status" id="status" role="status">Loading…</div><div class="runinfo" id="runInfo"></div></div>
+  <div class="stagebar" id="stageBar">
+    <div class="statusbox"><span class="livespin" id="liveSpin" aria-hidden="true" hidden></span><div><div class="status" id="status" role="status">Loading…</div><div class="runinfo" id="runInfo"></div></div></div>
     <div class="progwrap" id="progWrap" hidden><div class="progress"><div id="bar"></div></div><span class="prog" id="prog"></span></div>
     <div class="ctl" id="cmpCtl" hidden><span class="lbl">Compare with</span>
       <div class="seg sm" id="cmpSeg" role="group" aria-label="Compare the result with"><button type="button" data-v="input" aria-pressed="true">Cloudy input</button><button type="button" data-v="ref" aria-pressed="false" id="cmpRefBtn">Reference</button></div>
@@ -262,7 +304,7 @@ input[type=range] { accent-color:var(--accent); }
       <p class="sub2" id="emptySub"></p>
       <ol class="howto">
         <li>Pick an image above.</li>
-        <li>Choose the models and the sampling mode. Default: our model, mean of 4. The official weights are an optional download (see the README).</li>
+        <li>Choose the models and the sampling mode. Default: our model, mean of 4. <b>Photo + radar</b> and <b>3 photos</b> read extra data that is prepared for the example places. The official weights are an optional download (see the README).</li>
         <li>Press <b>Remove clouds</b>. Each step appears as soon as it is computed. With two models, both start from the same noise and take turns.</li>
         <li>When it finishes, the process replays like a GIF. Click a small picture to change the large view. In <b>Result · before/after</b>, drag the handle to compare.</li>
       </ol>
@@ -282,8 +324,9 @@ input[type=range] { accent-color:var(--accent); }
   <section class="extras" id="extras" hidden>
     <h2>Input and reference <span class="cap" id="exCap"></span></h2>
     <div class="exfigs">
-      <figure><img id="inImg" alt="Cloudy input"><figcaption id="inCap"></figcaption></figure>
+      <figure id="inFig"><img id="inImg" alt="Cloudy input"><figcaption id="inCap"></figcaption></figure>
       <figure id="refFig"><img id="refImg" alt="Clear reference"><figcaption id="refCap"></figcaption></figure>
+      <span id="moreFigs" style="display:contents"></span>
       <figure id="diffFig" hidden><img id="diffImg" alt="Difference between the models"><figcaption id="diffCap"></figcaption></figure>
     </div>
     <ul class="notes" id="notes"></ul>
@@ -292,7 +335,6 @@ input[type=range] { accent-color:var(--accent); }
 
 <script>
 const $ = (id) => document.getElementById(id);
-const SEC_PER_CALL = 1.9;   // measured on an Apple M5 (MPS): one network evaluation takes about 1.9 s; about the same on its CPU
 const PALETTE = ['#c8102e', '#2563eb', '#7c3aed', '#0f766e', '#c2410c'];
 const ICON_PLAY = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9.5-5.5z"/></svg>';
 const ICON_PAUSE = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z"/></svg>';
@@ -310,6 +352,8 @@ const COL_HTML = `
           <input type="range" class="cmprange" min="0" max="100" step="1" aria-label="Before/after divider (drag left to see more of the result)">
         </div>
         <div class="waitmsg" hidden>The result appears here<br>after the first sample finishes</div>
+        <div class="scan" aria-hidden="true"></div>
+        <span class="workpill" hidden></span>
         <span class="tag tl viewtag"></span>
         <span class="tag bl steptag" hidden></span>
       </div>
@@ -323,22 +367,30 @@ const COL_HTML = `
   </div>
 </div>`;
 
-let EX = [];
+let EX = [], MODELS = {};
 const COLOR = {};
 let selected = null, method = 'mean4', steps = 4, band = 'rgb', view = 'state', cmpX = 50, cmpLeft = 'input', speed = 400;
 let upRGB = null, upNIR = null, upURL = null;
-let ctrl = null, S = null, timer = null, paused = false;
+let ctrl = null, S = null, timer = null, paused = false, liveTimer = null;
+const TITLE = document.title, SLOW_S = 15;
 const RUNS = {};   // last run per image, so going back to an image shows its result again without recomputing
 
 const short = (label) => (label || '').split(' (')[0];
-const pick = (pair) => (pair ? pair[band] : '');
+const pick = (pair) => (pair ? pair[band] || pair.rgb : '');   // the 3-photo model gives no NIR picture, so its color one stays
+const chip = (id) => document.querySelector(`#models .chip[data-id="${id}"]`);
+const mod = (id) => S.start.models.find((m) => m.id === id);
+const per = (m) => m.steps + 1;                                // pictures per sample: the start and every step
+const perMax = () => Math.max(...S.start.models.map(per));     // the replay runs on this common clock
+const inputOf = (m) => m.input || S.start.input;
+const refOf = (m) => m.ref || S.start.ref;
+const refLabel = (m) => m.ref_label || S.start.ref_label;
 const running = () => ctrl !== null;
-const chosen = () => [...document.querySelectorAll('#models .chip[aria-pressed="true"]')].map((b) => b.dataset.id);
+const chosen = () => [...document.querySelectorAll('#models .chip[aria-pressed="true"]')].filter((b) => b.dataset.ok).map((b) => b.dataset.id);
 const uploadSig = () => (upRGB ? [upRGB.name, upRGB.size, upRGB.lastModified, upNIR ? `${upNIR.name}:${upNIR.size}` : ''].join('|') : '');
 const keyOf = (id) => (id === 'upload' ? 'upload|' + uploadSig() : id);
 const readFile = (f) => new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => bad(r.error); r.readAsDataURL(f); });
 function setSrc(img, src) { if (src && img.getAttribute('src') !== src) img.src = src; }
-function setStatus(text, err) { $('status').textContent = text; $('status').classList.toggle('err', !!err); }
+function setStatus(text, err, ok) { $('status').textContent = text; $('status').classList.toggle('err', !!err); $('status').classList.toggle('ok', !!ok); }
 function bindSeg(id, cb) {
   $(id).addEventListener('click', (e) => {
     const b = e.target.closest('button');
@@ -360,14 +412,13 @@ async function init() {
   $('device').classList.toggle('on', m.device !== 'cpu');
   m.models.forEach((x, i) => { COLOR[x.id] = PALETTE[i % PALETTE.length]; });
   for (const x of m.models) {
+    MODELS[x.id] = x;
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'chip'; b.dataset.id = x.id; b.dataset.avail = x.available ? '1' : '';
     b.style.setProperty('--c', COLOR[x.id]);
     b.setAttribute('aria-pressed', String(x.available && (x.id === 'ours_s3407' || x.id === 'official')));
-    b.disabled = !x.available;
     b.innerHTML = '<span class="mdot"></span><span class="cl"></span><svg class="ck" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5"/></svg>';
     b.querySelector('.cl').textContent = short(x.label) + (x.available ? '' : ' (optional, not downloaded)');
-    b.title = x.label + (x.note ? '\n' + x.note : '');
     b.addEventListener('click', () => { b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true')); updateEta(); });
     $('models').appendChild(b);
   }
@@ -403,7 +454,19 @@ function select(id) {
     : 'Rescales Sentinel-2 and uploaded images to the brightness range of the CUHK-CR1 training images.';
   stopTimer();
   S = RUNS[keyOf(id)] || null;
+  updateChips(); updateEta();
   showStage();
+}
+
+/* the radar and 3-photo models only work where their extra input was prepared */
+function updateChips() {
+  const e = EX.find((x) => x.id === selected);
+  for (const x of Object.values(MODELS)) {
+    const b = chip(x.id), fits = x.kind === 'photo' || (!!e && (e.extra || []).includes(x.kind));
+    b.dataset.ok = x.available && fits ? '1' : '';
+    b.disabled = running() || !b.dataset.ok;
+    b.title = x.label + (x.note ? '\n' + x.note : '') + (x.available && !fits ? '\nNo prepared input for this image.' : '');
+  }
 }
 
 function showStage() {
@@ -446,7 +509,7 @@ function fillEmpty() {
 }
 
 function buildStage() {
-  const st = S.start, n = st.models.length, per = st.steps + 1, cols = $('cols');
+  const st = S.start, n = st.models.length, cols = $('cols');
   cols.innerHTML = '';
   cols.dataset.n = n;
   cols.style.setProperty('--n', n);
@@ -457,41 +520,45 @@ function buildStage() {
     col.id = 'c_' + m.id;
     col.style.setProperty('--c', COLOR[m.id] || PALETTE[idx % PALETTE.length]);
     col.innerHTML = COL_HTML;
-    col.querySelector('h3').textContent = m.label;
+    col.querySelector('h3').textContent = n > 2 ? short(m.label) : m.label;   // one line each, so the pictures stay level
+    col.querySelector('h3').title = m.label;
     const tl = col.querySelector('.timeline');
-    tl.classList.toggle('dense', st.samples * per > 40);
+    tl.classList.toggle('dense', st.samples * per(m) > (n > 2 ? 24 : 40));
     tl.classList.toggle('clickable', S.replayIndex != null);
     for (let j = 0; j < st.samples; j++) {
       const g = document.createElement('div');
       g.className = 'tgroup';
-      for (let k = 0; k < per; k++) { const s = document.createElement('span'); s.className = 'tseg'; s.dataset.i = j * per + k; g.appendChild(s); }
+      for (let k = 0; k < per(m); k++) { const s = document.createElement('span'); s.className = 'tseg'; s.dataset.i = j * perMax() + k; g.appendChild(s); }
       tl.appendChild(g);
     }
     col.querySelector('.cmprange').value = cmpX;
     cols.appendChild(col);
   });
   const mode = st.samples > 1 ? `mean of ${st.samples}` : 'single run';
-  $('runInfo').textContent = `This result: ${mode} · ${st.steps} steps${st.steps !== 4 ? ' (not the paper setting)' : ''} · sampling seed ${st.seed}`;
+  const all = [...new Set(st.models.map((m) => m.steps))].sort((a, b) => a - b).join(' or ');
+  $('runInfo').textContent = `This result: ${mode} · ${all} steps${st.steps !== 4 ? ' (not the paper setting)' : ''} · sampling seed ${st.seed}`;
   $('exCap').textContent = `${S.title} · sampling seed ${st.seed}` + (st.samples > 1 ? ' (the 4 samples use +0, +10M, +20M, +30M)' : '');
   $('cmpRefBtn').textContent = st.ref ? short(st.ref_label) : 'Reference';
   const notes = [...st.notes];
-  if (n >= 2) notes.unshift('Both models start from the same input and the same noise (same seed), so the differences come from the weights.');
   notes.push('Sampler state is the picture the sampler holds at that step (still noisy). Clear-sky estimate is the model’s prediction of the clear image at that step.');
   $('notes').textContent = '';
   for (const t of notes) { const li = document.createElement('li'); li.textContent = t; $('notes').appendChild(li); }
 }
 
+/* where a model stands at position i of the common clock; a model with fewer steps waits on its last picture */
+function frameAt(m, i) { const P = perMax(); return Math.floor(i / P) * per(m) + Math.min(i % P, m.steps); }
+
 function frameText(f) {
-  const st = S.start, body = f.step === 0 ? `start · σ ${f.sigma}` : `step ${f.step}/${st.steps} · σ ${f.sigma}`;
+  const st = S.start, body = f.step === 0 ? `start · σ ${f.sigma}` : `step ${f.step}/${mod(f.model).steps} · σ ${f.sigma}`;
   return st.samples > 1 ? `Sample ${f.sample}/${st.samples} · ${body}` : body[0].toUpperCase() + body.slice(1);
 }
 
 function renderCol(mid, live) {
   const col = $('c_' + mid);
   if (!col) return;
-  const q = (s) => col.querySelector(s), st = S.start, fr = S.frames[mid];
-  const idx = fr.length ? (S.replayIndex == null ? fr.length - 1 : Math.min(S.replayIndex, fr.length - 1)) : -1;
-  const f = idx >= 0 ? fr[idx] : null, input = pick(st.input), res = S.result[mid], fin = S.done[mid];
+  const q = (s) => col.querySelector(s), st = S.start, fr = S.frames[mid], m = mod(mid), ref = refOf(m);
+  const idx = fr.length ? (S.replayIndex == null ? fr.length - 1 : Math.min(frameAt(m, S.replayIndex), fr.length - 1)) : -1;
+  const f = idx >= 0 ? fr[idx] : null, input = pick(inputOf(m)), res = S.result[mid], fin = S.done[mid];
   const stateSrc = f ? pick(f.state) : input, estSrc = f && f.estimate ? pick(f.estimate) : input;
   // small pictures: live previews that also choose the large view
   setSrc(q('.mini[data-v="state"] img'), stateSrc);
@@ -503,6 +570,7 @@ function renderCol(mid, live) {
   col.querySelectorAll('.mini').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === view)));
   // large view
   const img = q('.bigimg'), vt = q('.viewtag'), stt = q('.steptag');
+  q('.big').classList.toggle('cmpview', view === 'result');
   const isCmp = view === 'result' && !!res, waiting = view === 'result' && !res;
   q('.cmp').hidden = !isCmp; img.hidden = isCmp; vt.hidden = isCmp; q('.waitmsg').hidden = !waiting;
   img.classList.toggle('dim', waiting);
@@ -512,12 +580,13 @@ function renderCol(mid, live) {
   else if (view === 'estimate') { setSrc(img, estSrc); vt.textContent = f && f.estimate ? 'Clear-sky estimate' : 'No estimate yet · cloudy input'; }
   else if (waiting) { setSrc(img, input); vt.textContent = 'Waiting for the result'; }
   else {
-    const useRef = cmpLeft === 'ref' && !!st.ref;
-    setSrc(q('.cmpbefore'), useRef ? pick(st.ref) : input);
+    const useRef = cmpLeft === 'ref' && !!ref;
+    setSrc(q('.cmpbefore'), useRef ? pick(ref) : input);
     setSrc(q('.cmpafter'), pick(res.mean));
-    q('.cmpL').textContent = useRef ? short(st.ref_label) : 'Cloudy input';
+    q('.cmpL').textContent = useRef ? short(refLabel(m)) : 'Cloudy input';
     q('.cmpR').textContent = 'Result' + (st.samples > 1 ? (fin ? ` · mean of ${st.samples}` : ` · mean ${res.sample}/${st.samples}`) : '');
   }
+  if (band === 'nir' && m.kind === 'three') vt.textContent += ' · color only';
   img.alt = vt.textContent;
   // timeline and header
   col.querySelectorAll('.tseg').forEach((s, i) => { s.classList.toggle('got', i < fr.length && i !== idx); s.classList.toggle('cur', i === idx); });
@@ -532,11 +601,23 @@ function renderCol(mid, live) {
 }
 
 function renderExtras() {
-  const st = S.start;
+  const st = S.start, photo = st.models.some((m) => m.kind === 'photo'), box = $('moreFigs');
+  $('inFig').hidden = !photo;
   setSrc($('inImg'), pick(st.input));
   $('inCap').textContent = 'Cloudy input (exactly what the model gets)' + (st.psnr_input != null ? ` · PSNR ${st.psnr_input} dB` : '');
-  $('refFig').hidden = !st.ref;
+  $('refFig').hidden = !st.ref || !photo;
   if (st.ref) { setSrc($('refImg'), pick(st.ref)); $('refCap').textContent = st.ref_label; }
+  if (box.dataset.run !== String(S.t0)) {   // extra inputs and clear photos of the radar and 3-photo models
+    box.dataset.run = S.t0; box.textContent = '';
+    for (const m of st.models) if (m.figs) {
+      const name = short(m.label), figs = [...m.figs, { src: m.ref.rgb, cap: `${name}: clear reference (different date)` }];
+      if (m.kind === 'radar') figs.unshift({ src: m.input.rgb, cap: `${name}: cloudy photo before atmospheric correction` });
+      for (const g of figs) {
+        const f = document.createElement('figure'), i = document.createElement('img'), c = document.createElement('figcaption');
+        i.src = g.src; i.alt = g.cap; c.textContent = g.cap; f.append(i, c); box.append(f);
+      }
+    }
+  }
   $('diffFig').hidden = !S.diff;
   if (S.diff) { setSrc($('diffImg'), pick(S.diff.image)); $('diffCap').textContent = `Difference between the models ${S.diff.label} · mean ${S.diff.mean_abs}/255`; }
 }
@@ -550,19 +631,67 @@ function renderAll() {
 
 function setProgress() {
   if (!S) return;
-  const st = S.start, total = st.models.length * st.samples * (st.steps + 1), calls = st.models.length * st.samples * st.steps;
-  let got = 0, done = 0, secs = 0;
-  for (const m of st.models) for (const f of S.frames[m.id]) { got++; if (f.step > 0) { done++; secs += f.seconds; } }
+  const st = S.start, total = st.models.reduce((a, m) => a + st.samples * per(m), 0);
+  let got = 0, done = 0, calls = 0, left = 0;
+  for (const m of st.models) {   // each model has its own speed
+    const fr = S.frames[m.id], n = fr.filter((f) => f.step > 0).length, all = st.samples * m.steps;
+    const secs = fr.reduce((a, f) => a + (f.step > 0 ? f.seconds : 0), 0);
+    got += fr.length; done += n; calls += all; left += (all - n) * (n ? secs / n : MODELS[m.id].sec);
+  }
   $('bar').style.width = (100 * got / total).toFixed(1) + '%';
-  const elapsed = S.elapsed != null ? S.elapsed : (Date.now() - S.t0) / 1000;
-  let t = `${got}/${total} frames · ${Math.round(elapsed)} s`;
-  if (S.elapsed == null && done > 0 && done < calls) t += ` · ~${Math.max(1, Math.round((calls - done) * secs / done))} s left`;
+  const live = S.elapsed == null, elapsed = live ? (Date.now() - S.t0) / 1000 : S.elapsed;
+  let t = `${got}/${total} frames · ${live ? elapsed.toFixed(1) : Math.round(elapsed)} s`;
+  if (live && done > 0 && done < calls) {
+    const inStep = S.work && S.work.phase === 'compute' ? (Date.now() - S.workT0) / 1000 : 0;
+    t += ` · ~${Math.max(1, Math.round(left - inStep))} s left`;
+  }
   $('prog').textContent = t;
+  document.title = !live ? TITLE : S.work && S.work.phase === 'wait' ? `Waiting · ${TITLE}` : `Running ${Math.round(100 * got / total)}% · ${TITLE}`;
+}
+
+/* "AI is running" display. It follows the server's work events, which are sent right before each piece of work starts. */
+function workText(w) {
+  const st = S.start, who = w.model ? short(st.models.find((m) => m.id === w.model).label) : '';
+  if (w.phase === 'wait') return 'Waiting… the AI is busy with another run.';
+  if (w.phase === 'load') return `Loading the AI model (${who})…`;
+  return 'AI is running' + (st.models.length > 1 ? ` · ${who}` : '') + (st.samples > 1 ? ` · sample ${w.sample} of ${st.samples}` : '') + ` · step ${w.step} of ${mod(w.model).steps}`;
+}
+function renderWork() {
+  const w = running() && S ? S.work : null;
+  $('deviceState').textContent = !running() ? '' : w && w.phase === 'wait' ? 'waiting' : 'running';
+  if (!S) return;
+  for (const m of S.start.models) {
+    const col = $('c_' + m.id);
+    if (!col) continue;
+    const mine = !!w && w.model === m.id, pill = col.querySelector('.workpill');
+    col.querySelector('.big').classList.toggle('working', mine);
+    pill.hidden = !w;
+    if (w) pill.textContent = !mine ? 'Waiting' : w.phase === 'load' ? 'Loading AI model' : 'AI working';
+    const now = mine && w.phase === 'compute' ? (w.sample - 1) * per(m) + w.step : -1;
+    col.querySelectorAll('.tseg').forEach((s, i) => s.classList.toggle('now', i === now && i >= S.frames[m.id].length));
+  }
+}
+function setLive(on) {
+  $('stageBar').classList.toggle('live', on);
+  $('liveSpin').hidden = !on;
+  $('device').classList.toggle('busy', on);
+  clearInterval(liveTimer);
+  liveTimer = on ? setInterval(liveTick, 100) : null;
+  if (!on) document.title = TITLE;
+  renderWork();
+}
+function liveTick() {   // keeps the clock moving between steps
+  if (!S || !S.work || S.elapsed != null) return;
+  setProgress();
+  if (!S.slow && S.work.phase !== 'wait' && Date.now() - S.workT0 > SLOW_S * 1000) {
+    S.slow = true;
+    setStatus('Still working… this part is taking longer than usual.');
+  }
 }
 
 function restoreStatus() {
   if (S.error) setStatus('Failed: ' + S.error, true);
-  else if (S.finished) setStatus(`Done in ${S.seconds} s. The process now replays like a GIF. Click a small picture to change the large view.`);
+  else if (S.finished) setStatus(`Done in ${S.seconds} s. The process now replays like a GIF. Click a small picture to change the large view.`, false, true);
   else if (S.aborted) setStatus('Stopped. The steps received so far are kept.');
   setProgress();
 }
@@ -570,7 +699,8 @@ function restoreStatus() {
 function handle(ev, meta) {
   if (ev.type === 'start') {
     S = { start: ev, key: meta.key, title: meta.title, frames: {}, result: {}, done: {}, diff: null,
-          replayIndex: null, t0: Date.now(), finished: false, aborted: false, error: null, seconds: null, elapsed: null };
+          replayIndex: null, t0: Date.now(), finished: false, aborted: false, error: null, seconds: null, elapsed: null,
+          work: null, workT0: 0, slow: false };
     for (const m of ev.models) S.frames[m.id] = [];
     RUNS[meta.key] = meta.S = S;
     $('emptyBox').hidden = true;
@@ -581,12 +711,11 @@ function handle(ev, meta) {
   }
   if (ev.type === 'error') throw new Error(ev.error);
   if (!meta.S || S !== meta.S) return;
-  if (ev.type === 'status') setStatus(ev.text);
-  else if (ev.type === 'frame') {
-    S.frames[ev.model].push(ev);
-    renderCol(ev.model, true); setProgress();
-    setStatus('Running… each picture updates as soon as its step is computed.');
+  if (ev.type === 'work') {
+    S.work = ev; S.workT0 = Date.now(); S.slow = false;
+    setStatus(workText(ev)); setProgress(); renderWork();
   }
+  else if (ev.type === 'frame') { S.frames[ev.model].push(ev); S.workT0 = Date.now(); renderCol(ev.model, true); setProgress(); renderWork(); }
   else if (ev.type === 'sample_done') { S.result[ev.model] = ev; renderCol(ev.model, false); }
   else if (ev.type === 'model_done') { S.done[ev.model] = ev; renderCol(ev.model, false); }
   else if (ev.type === 'diff') { S.diff = ev; renderExtras(); }
@@ -613,7 +742,7 @@ async function run() {
   stopTimer(); paused = false;
   if (view === 'result') view = 'state';   // a new run should be watched step by step in the large view
   ctrl = new AbortController();
-  setRunning(true); setStatus('Starting…');
+  setRunning(true); setStatus('Starting the AI…');
   try {
     const r = await fetch('/api/stream', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ctrl.signal });
     if (!r.ok) {
@@ -643,6 +772,7 @@ async function run() {
     if (live && S === live) { setProgress(); startReplay(true); }
   } finally {
     ctrl = null;
+    if (meta.S) meta.S.work = null;
     setRunning(false);
   }
 }
@@ -651,25 +781,31 @@ function setRunning(on) {
   const b = $('run');
   b.classList.toggle('stop', on);
   b.textContent = on ? 'Stop' : 'Remove clouds';
-  document.querySelectorAll('#models .chip').forEach((c) => { c.disabled = on || !c.dataset.avail; });
+  document.querySelectorAll('#models .chip').forEach((c) => { c.disabled = on || !c.dataset.ok; });
   document.querySelectorAll('#methodSeg button, #stepSeg button, .pic, #upPanel input, #upPanel button').forEach((x) => { x.disabled = on; });
   $('seed').disabled = on;
   const e = EX.find((x) => x.id === selected);
   $('normalize').disabled = on || (!!e && e.kind === 'cuhk');
   updateEta();
+  setLive(on);
 }
 
 function updateEta() {
-  const n = chosen().length, samples = method === 'mean4' ? 4 : 1;
-  $('eta').textContent = n ? `≈ ${Math.round(n * samples * steps * SEC_PER_CALL)} s` : 'Pick a model';
-  $('eta').title = n ? `${n} model${n > 1 ? 's' : ''} × ${samples} sample${samples > 1 ? 's' : ''} × ${steps} steps × ~${SEC_PER_CALL} s per step (measured on this Mac)` : '';
-  $('stepNote').textContent = steps === 4 ? 'Paper setting' : 'Not the paper setting';
+  const ids = chosen(), n = ids.length, samples = method === 'mean4' ? 4 : 1;
+  const stepsOf = (x) => (steps === 4 ? x.steps : steps), paper = [...new Set(ids.map((id) => MODELS[id].steps))].sort();
+  $('eta').textContent = n ? `≈ ${Math.round(ids.reduce((a, id) => a + samples * stepsOf(MODELS[id]) * MODELS[id].sec, 0))} s` : 'Pick a model';
+  $('eta').title = ids.map((id) => `${short(MODELS[id].label)}: ${samples} × ${stepsOf(MODELS[id])} steps × ~${MODELS[id].sec} s`).join('\n') + (n ? '\n(measured on an Apple M5)' : '');
+  $('stepNote').textContent = steps !== 4 ? 'Not the paper setting' : paper.some((k) => k !== 4) ? `Paper setting (${paper.join(' or ')})` : 'Paper setting';
+  $('stepNote').title = 'The paper uses 4 steps for one photo and 5 steps for photo + radar and for 3 photos.';
   $('stepNote').classList.toggle('warn', steps !== 4);
   $('run').disabled = !running() && !n;
 }
 
 /* replay (GIF-like loop over the frames that were streamed) */
-function maxFrames() { return S ? Math.max(0, ...S.start.models.map((m) => S.frames[m.id].length)) : 0; }
+function maxFrames() {   // length of the replay on the common clock
+  if (!S) return 0;
+  return Math.max(0, ...S.start.models.map((m) => { const l = S.frames[m.id].length - 1; return l < 0 ? 0 : Math.floor(l / per(m)) * perMax() + l % per(m) + 1; }));
+}
 function stopTimer() { clearTimeout(timer); timer = null; }
 function updatePlayBtn() { $('play').innerHTML = paused ? ICON_PLAY : ICON_PAUSE; $('play').setAttribute('aria-label', paused ? 'Play' : 'Pause'); }
 function startReplay(atEnd) {
@@ -686,12 +822,13 @@ function startReplay(atEnd) {
 function tick() {
   stopTimer();
   if (!S || S.replayIndex == null) return;
-  const n = maxFrames(), i = S.replayIndex, fr0 = S.frames[S.start.models[0].id], f = fr0[Math.min(i, fr0.length - 1)];
+  const n = maxFrames(), i = S.replayIndex, lead = S.start.models.find((m) => per(m) === perMax()), fr0 = S.frames[lead.id];
+  const f = fr0[Math.min(frameAt(lead, i), fr0.length - 1)];
   $('scrub').value = i;
   renderAll();
   $('frameLabel').textContent = f ? `${i + 1}/${n} · ${frameText(f)}` : '';
   if (paused) return;
-  const hold = i === n - 1 ? 3 : f && f.step === S.start.steps ? 2 : 1;   // linger on each sample's final frame
+  const hold = i === n - 1 ? 3 : f && f.step === lead.steps ? 2 : 1;   // linger on each sample's final frame
   timer = setTimeout(() => { S.replayIndex = (i + 1) % n; tick(); }, speed * hold);
 }
 function togglePlay() { if (!S || S.replayIndex == null) return; paused = !paused; updatePlayBtn(); tick(); }

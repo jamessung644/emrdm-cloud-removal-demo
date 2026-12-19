@@ -1,0 +1,26 @@
+{
+ "place": "Chuncheon, Gangwon, Korea",
+ "crs": "EPSG:32652",
+ "grid_upper_left": [
+  387020,
+  4193430
+ ],
+ "size_px": 256,
+ "pixel_m": 10,
+ "radar_model": {
+  "s2_l1c": "13 bands B1..B12, reflectance x 10000 before atmospheric correction, 2026-10-23",
+  "s1_db": "Sentinel-1 GRD VV and VH in dB, 2026-10-24",
+  "clear_l1c": "B4, B3, B2, B8, 2026-10-28",
+  "s2_index": "20261023T021731_20261023T022443_T52SCG",
+  "clear_index": "20261028T021809_20261028T022157_T52SCG",
+  "s1_ids": [
+   "S1C_IW_GRDH_1SDV_20261024T213121_20261024T213146_010032_014050_1AB7"
+  ],
+  "radar_date": "2026-10-24",
+  "radar_days_from_cloudy": 1.79,
+  "cloudy_date": "2026-10-23",
+  "clear_date": "2026-10-28"
+ },
+ "source": "Google Earth Engine: COPERNICUS/S2_HARMONIZED, COPERNICUS/S2_SR_HARMONIZED, COPERNICUS/S1_GRD",
+ "license": "Copernicus Sentinel data, free and open (contains modified Copernicus Sentinel data)"
+}

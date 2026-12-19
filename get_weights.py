@@ -2,6 +2,8 @@
 
     python get_weights.py              # our reproduction, 157 MB, from this repository's GitHub release
     python get_weights.py --official   # also the EMRDM authors' weights, 626 MB, from the authors' Google Drive
+    python get_weights.py --radar      # also the authors' photo + radar model, 626 MB, from the same Google Drive
+    python get_weights.py --three      # also the authors' 3-photo model, 2.4 GB, from the same Google Drive
 
 Every file is checked against a SHA-256 hash before it is used.
 """
@@ -20,6 +22,17 @@ OFFICIAL = {
     'url': 'https://drive.usercontent.google.com/download?id=1SlRGExb8U1BKlNrvxyLPBsc4qBeC1JB2&export=download&confirm=t',
     'page': 'https://drive.google.com/file/d/1SlRGExb8U1BKlNrvxyLPBsc4qBeC1JB2/view',
     'sha256': 'dece47b512f9c5ac0aa2674b46905b50a40e040a43a6bf3c1e7207a00a4cb776'}
+
+RADAR = {
+    'path': ROOT / 'assets' / 'sen12mscr' / 'sen12mscr.ckpt', 'bytes': 626349094,
+    'url': 'https://drive.usercontent.google.com/download?id=1bPU1HzxRQmMXsrWFg2Z8W1bBGdhrlWeD&export=download&confirm=t',
+    'page': 'https://drive.google.com/file/d/1bPU1HzxRQmMXsrWFg2Z8W1bBGdhrlWeD/view',
+    'sha256': 'edf7b5d1ef35aea27f0e33c7ff048dc6d053c0382615f9513dfe3ebb9091ecda'}
+THREE = {
+    'path': ROOT / 'assets' / 'sen2mtcnew' / 'sen2mtcnew.ckpt', 'bytes': 2382401060,
+    'url': 'https://drive.usercontent.google.com/download?id=1uPv96-krg8D9DHGxnE20JkbHg4ZGRoQI&export=download&confirm=t',
+    'page': 'https://drive.google.com/file/d/1uPv96-krg8D9DHGxnE20JkbHg4ZGRoQI/view',
+    'sha256': 'f103dc232e922052752d95f0aa57f20a1f8b3041eccb6f9f73a719092262a7d9'}
 
 
 def fetch(item):
@@ -50,7 +63,10 @@ def fetch(item):
 if __name__ == '__main__':
     p = argparse.ArgumentParser(description='Download the EMRDM demo weights.')
     p.add_argument('--official', action='store_true', help="also download the EMRDM authors' weights (626 MB)")
+    p.add_argument('--radar', action='store_true', help="also download the authors' photo + radar weights (626 MB)")
+    p.add_argument('--three', action='store_true', help="also download the authors' 3-photo weights (2.4 GB)")
     a = p.parse_args()
     fetch(OURS)
-    if a.official:
-        fetch(OFFICIAL)
+    for wanted, item in ((a.official, OFFICIAL), (a.radar, RADAR), (a.three, THREE)):
+        if wanted:
+            fetch(item)

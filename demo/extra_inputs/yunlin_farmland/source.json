@@ -1,0 +1,45 @@
+{
+ "place": "Yunlin farmland, Taiwan",
+ "crs": "EPSG:32651",
+ "grid_upper_left": [
+  233600,
+  2624710
+ ],
+ "size_px": 256,
+ "pixel_m": 10,
+ "radar_model": {
+  "s2_l1c": "13 bands B1..B12, reflectance x 10000 before atmospheric correction, 2026-11-15",
+  "s1_db": "Sentinel-1 GRD VV and VH in dB, 2026-11-15",
+  "clear_l1c": "B4, B3, B2, B8, 2026-11-17",
+  "s2_index": "20261115T022951_20261115T023734_T51QTG",
+  "clear_index": "20261117T023131_20261117T023126_T51QTG",
+  "s1_ids": [
+   "S1C_IW_GRDH_1SDV_20261115T215152_20261115T215217_010353_014AE2_4CCB"
+  ],
+  "radar_date": "2026-11-15",
+  "radar_days_from_cloudy": 0.8,
+  "cloudy_date": "2026-11-15",
+  "clear_date": "2026-11-17"
+ },
+ "three_photo_model": {
+  "three_l2a": "3 dates x (B4, B3, B2, B8), surface reflectance x 10000",
+  "dates": [
+   "2026-11-15",
+   "2026-10-21",
+   "2026-10-01"
+  ],
+  "days_from_date0": [
+   0,
+   -25,
+   -45
+  ],
+  "ids": [
+   "S2C_51QTG_20261115_0_L2A",
+   "S2B_51QTG_20261021_0_L2A",
+   "S2B_51QTG_20261001_0_L2A"
+  ],
+  "clear_date": "2026-11-17"
+ },
+ "source": "Google Earth Engine: COPERNICUS/S2_HARMONIZED, COPERNICUS/S2_SR_HARMONIZED, COPERNICUS/S1_GRD",
+ "license": "Copernicus Sentinel data, free and open (contains modified Copernicus Sentinel data)"
+}
