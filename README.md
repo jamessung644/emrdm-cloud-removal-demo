@@ -43,6 +43,12 @@ The first run installs the packages and downloads the model weights (157 MB). Th
 2. Press **Remove clouds**. A single run takes about 8 seconds on an Apple M5. "Mean of 4" takes four times as long.
 3. Drag the handle in **Result · before/after** to compare.
 
+While the model works, the page shows that the AI is running, the current step and the time left:
+
+<p align="center">
+  <img src="docs/emrdm-cloud-removal-demo-ai-running.jpg" width="560" alt="The demo while the AI is running: step 2 of 4, with the noisy sampler state and the first clear-sky estimate">
+</p>
+
 ### Use your own satellite image
 
 Upload a color (RGB) image as PNG or JPG. Add the near-infrared (NIR) image of the same scene if you have it. The model was trained with NIR, so results without it are unreliable, and the page shows a warning. Images are cropped to a square and resized to 256×256.
@@ -99,6 +105,10 @@ The authors also released two models that read more than one photo. The demo can
 | 3 photos (Sen2_MTC_New weights) | two more photos from other dates | Taipei, Yunlin, Zhongli | `get_weights.py --three`, 2.4 GB |
 
 These are small tests, not proof that thick clouds can be removed. In my check the radar model cleared only semi-transparent cloud, and radar from another place scored almost the same. Both are the authors' weights, not trained by me.
+
+![Three-date satellite cloud removal in Taipei, Yunlin and Zhongli: three cloudy Sentinel-2 dates, the 3-photo EMRDM result and a clear photo](docs/sentinel-2-three-date-cloud-removal.jpg)
+
+*Results of the authors' 3-photo model. The clear photo is from another date and was not given to the model.*
 
 Scores of the 3-photo model under thick clouds (PSNR in dB, average of four noise seeds, Sentinel-2 L2A photos):
 
