@@ -1,0 +1,6 @@
+# Tested with Python 3.11.9 on an Apple silicon Mac.
+torch==2.12.1
+einops==0.8.2
+PyYAML==6.0.3
+numpy==2.4.4
+pillow==12.2.0

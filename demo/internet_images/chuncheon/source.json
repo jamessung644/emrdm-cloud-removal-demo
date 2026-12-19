@@ -1,0 +1,38 @@
+{
+ "place": "Chuncheon, Gangwon, Korea",
+ "lon": 127.73,
+ "lat": 37.87,
+ "size_px": 256,
+ "pixel_m": 10,
+ "crs": "EPSG:32652",
+ "tile": "MGRS-52SCG",
+ "cloudy": {
+  "id": "S2C_52SCG_20261023_0_L2A",
+  "date": "2026-10-23",
+  "scl_window": {
+   "nodata": 0.0,
+   "shadow": 0.00244140625,
+   "medium": 0.00592041015625,
+   "high": 0.00018310546875,
+   "cirrus": 0.82916259765625,
+   "cloud": 0.83526611328125
+  }
+ },
+ "clear": {
+  "id": "S2B_52SCG_20261028_0_L2A",
+  "date": "2026-10-28",
+  "scl_window": {
+   "nodata": 0.0,
+   "shadow": 0.0,
+   "medium": 0.0,
+   "high": 6.103515625e-05,
+   "cirrus": 0.002197265625,
+   "cloud": 0.00225830078125
+  }
+ },
+ "days_apart": 5,
+ "bands": "R,G,B,NIR = B04,B03,B02,B08 surface reflectance (scale/offset from STAC raster:bands)",
+ "source": "Copernicus Sentinel-2 L2A via https://earth-search.aws.element84.com/v1",
+ "license": "Copernicus Sentinel data, free and open (contains modified Copernicus Sentinel data)",
+ "downloaded": "2026-12-09T14:05:46"
+}

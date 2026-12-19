@@ -1,0 +1,770 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EMRDM Cloud Removal Demo</title>
+<style>
+:root {
+  --bg:#fff; --well:#f4f4f5; --line:#e4e4e7; --line2:#d4d4d8; --fg:#18181b; --fg2:#3f3f46; --muted:#71717a;
+  --accent:#c8102e; --accent-d:#a50d26; --accent-bg:#fff5f6; --ok:#15803d; --warn:#b45309; --warn-bg:#fef3c7;
+  --shadow:0 1px 2px rgba(24,24,27,.05), 0 2px 10px rgba(24,24,27,.04);
+}
+* { box-sizing:border-box; }
+[hidden] { display:none !important; }
+html, body { margin:0; }
+body { font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,"Apple SD Gothic Neo",sans-serif; color:var(--fg); background:var(--bg); font-size:14px; line-height:1.45; -webkit-font-smoothing:antialiased; }
+button { font:inherit; color:inherit; }
+input[type=range] { accent-color:var(--accent); }
+:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.wrap { max-width:1640px; margin:0 auto; padding-left:24px; padding-right:24px; }
+.vh { position:absolute !important; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0; }
+
+/* top bar */
+.top { border-bottom:1px solid var(--line); }
+.topin { display:flex; align-items:center; gap:16px; min-height:58px; }
+.brand { display:flex; align-items:center; gap:12px; min-width:0; }
+.logo { width:32px; height:32px; flex:none; }
+.brand h1 { margin:0; font-size:17px; letter-spacing:-.01em; }
+.brand p { margin:1px 0 0; font-size:12.5px; color:var(--muted); }
+.badge { margin-left:auto; display:inline-flex; align-items:center; gap:7px; padding:4px 11px; border:1px solid var(--line); border-radius:999px; font-size:12px; color:var(--fg2); white-space:nowrap; }
+.bdot { width:7px; height:7px; border-radius:50%; background:var(--line2); }
+.badge.on .bdot { background:#22c55e; box-shadow:0 0 0 3px rgba(34,197,94,.18); }
+
+/* image strip */
+.pick { padding-top:14px; }
+.strip { display:flex; gap:10px; overflow-x:auto; padding:2px 2px 8px; }
+.pic { flex:1 0 186px; max-width:250px; display:flex; align-items:center; gap:10px; padding:8px 10px 8px 8px; border:1px solid var(--line); border-radius:12px; background:#fff; text-align:left; cursor:pointer; box-shadow:var(--shadow); transition:border-color .15s, box-shadow .15s; }
+.pic:hover:not(:disabled) { border-color:var(--line2); }
+.pic[aria-pressed=true] { border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent), var(--shadow); }
+.pic:disabled { cursor:not-allowed; opacity:.55; }
+.pic img, .plus { width:52px; height:52px; flex:none; border-radius:8px; object-fit:cover; background:var(--well); }
+.plus { display:grid; place-items:center; border:1.5px dashed var(--line2); background:#fff; color:var(--muted); font-size:24px; font-weight:300; }
+.pmeta { display:flex; flex-direction:column; align-items:flex-start; min-width:0; }
+.pt, .pr { display:block; max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.pt { font-size:13.5px; font-weight:650; line-height:1.25; }
+.pr { margin-top:1px; font-size:12px; color:var(--muted); }
+.pill { margin-top:5px; padding:0 7px; border-radius:999px; background:var(--well); color:var(--fg2); font-size:11px; line-height:1.55; white-space:nowrap; }
+.pill.cuhk { background:#ecfdf5; color:#047857; }
+.uppanel { display:flex; flex-wrap:wrap; align-items:center; gap:10px 12px; margin:2px 0 6px; padding:12px; border:1px dashed var(--line2); border-radius:12px; background:#fafafa; }
+.filebtn { position:relative; display:flex; flex-direction:column; gap:1px; min-width:240px; padding:9px 14px; border:1px solid var(--line2); border-radius:10px; background:#fff; cursor:pointer; transition:border-color .15s, background .15s; }
+.filebtn:hover, .filebtn.over { border-color:var(--accent); background:var(--accent-bg); }
+.filebtn:focus-within { outline:2px solid var(--accent); outline-offset:2px; }
+.fbt { font-size:13px; font-weight:600; }
+.fbn { max-width:280px; font-size:12px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.filebtn.has .fbn { color:var(--ok); font-weight:600; }
+.linkbtn { padding:4px; border:0; background:none; color:var(--muted); font-size:12.5px; text-decoration:underline; cursor:pointer; }
+.uphint { flex-basis:100%; margin:0; font-size:12px; color:var(--muted); }
+
+/* settings row */
+.controls { display:flex; flex-wrap:wrap; align-items:center; gap:10px 22px; padding-top:8px; padding-bottom:14px; border-bottom:1px solid var(--line); }
+.ctl { display:flex; align-items:center; gap:8px; }
+.lbl { font-size:12.5px; font-weight:600; color:var(--muted); }
+.chips { display:flex; flex-wrap:wrap; gap:6px; }
+.chip { --c:var(--accent); display:inline-flex; align-items:center; gap:7px; padding:5px 11px 5px 9px; border:1px solid var(--line); border-radius:999px; background:#fff; font-size:13px; cursor:pointer; transition:border-color .15s, box-shadow .15s; }
+.chip[aria-pressed=true] { border-color:var(--c); box-shadow:inset 0 0 0 1px var(--c); }
+.chip:disabled { cursor:not-allowed; opacity:.5; }
+.mdot { width:9px; height:9px; flex:none; border-radius:50%; background:var(--c); }
+.chip .mdot { opacity:.3; }
+.chip[aria-pressed=true] .mdot { opacity:1; }
+.ck { display:none; width:13px; height:13px; fill:none; stroke:var(--c); stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round; }
+.chip[aria-pressed=true] .ck { display:block; }
+.seg { display:inline-flex; gap:2px; padding:2px; border-radius:9px; background:var(--well); }
+.seg button { padding:5px 11px; border:0; border-radius:7px; background:transparent; color:var(--fg2); font-size:13px; white-space:nowrap; cursor:pointer; }
+.seg button:hover:not(:disabled) { color:var(--fg); }
+.seg button[aria-pressed=true] { background:#fff; color:var(--fg); font-weight:600; box-shadow:0 1px 2px rgba(0,0,0,.08), 0 0 0 1px var(--line); }
+.seg button:disabled { cursor:not-allowed; opacity:.5; }
+.seg.sm button { padding:3px 9px; font-size:12.5px; }
+.stepnote { font-size:12px; color:var(--muted); white-space:nowrap; }
+.stepnote.warn { padding:2px 8px; border-radius:999px; background:var(--warn-bg); color:var(--warn); font-weight:600; }
+.num { width:96px; padding:5px 8px; border:1px solid var(--line2); border-radius:8px; font:inherit; font-size:13px; font-variant-numeric:tabular-nums; }
+.switch { position:relative; display:inline-flex; align-items:center; gap:8px; font-size:13px; cursor:pointer; user-select:none; }
+.track { position:relative; flex:none; width:34px; height:20px; border-radius:999px; background:var(--line2); transition:background .15s; }
+.track::after { content:""; position:absolute; top:2px; left:2px; width:16px; height:16px; border-radius:50%; background:#fff; box-shadow:0 1px 2px rgba(0,0,0,.25); transition:transform .15s; }
+.switch input:checked + .track { background:var(--accent); }
+.switch input:checked + .track::after { transform:translateX(14px); }
+.switch input:focus-visible + .track { outline:2px solid var(--accent); outline-offset:2px; }
+.switch.off { opacity:.45; cursor:not-allowed; }
+.runbox { margin-left:auto; display:flex; align-items:center; gap:12px; }
+.eta { font-size:12.5px; color:var(--muted); white-space:nowrap; font-variant-numeric:tabular-nums; }
+.run { min-width:150px; padding:10px 18px; border:1px solid transparent; border-radius:10px; background:var(--accent); color:#fff; font-size:14.5px; font-weight:650; cursor:pointer; box-shadow:0 1px 2px rgba(200,16,46,.35); transition:background .15s; }
+.run:hover:not(:disabled) { background:var(--accent-d); }
+.run:disabled { opacity:.45; cursor:not-allowed; }
+.run.stop { background:#fff; color:var(--fg); border-color:var(--line2); box-shadow:none; }
+.run.stop:hover { background:var(--well); }
+.run.stop::before { content:""; display:inline-block; width:12px; height:12px; margin-right:8px; vertical-align:-2px; border:2px solid var(--line2); border-top-color:var(--accent); border-radius:50%; animation:spin .9s linear infinite; }
+@keyframes spin { to { transform:rotate(360deg); } }
+
+/* stage */
+.stage { padding-bottom:40px; }
+.stagebar { display:flex; flex-wrap:wrap; align-items:center; gap:8px 18px; min-height:56px; padding-top:12px; padding-bottom:4px; }
+.statusbox { min-width:0; max-width:46%; }
+.status { font-size:13px; color:var(--fg2); }
+.status.err { color:var(--accent); font-weight:600; }
+.runinfo { font-size:12px; color:var(--muted); }
+.progwrap { flex:1; display:flex; align-items:center; gap:12px; min-width:220px; }
+.progress { flex:1; height:6px; border-radius:99px; background:var(--well); overflow:hidden; }
+.progress > div { width:0; height:100%; background:var(--accent); transition:width .3s; }
+.prog { font-size:12.5px; color:var(--muted); white-space:nowrap; font-variant-numeric:tabular-nums; }
+
+.empty { display:flex; flex-wrap:wrap; align-items:center; gap:28px; margin-top:10px; padding:22px; border:1px solid var(--line); border-radius:16px; background:linear-gradient(180deg, #fafafa, #fff); }
+.emptyimg { position:relative; flex:none; width:300px; max-width:100%; aspect-ratio:1; border-radius:12px; overflow:hidden; background:var(--well); }
+.emptyimg img { display:block; width:100%; height:100%; object-fit:cover; }
+.noimg { position:absolute; inset:0; display:grid; place-items:center; padding:20px; text-align:center; font-size:13px; color:var(--muted); }
+.emptytext { flex:1; min-width:240px; }
+.emptytext h2 { margin:0 0 4px; font-size:20px; letter-spacing:-.01em; }
+.sub2 { margin:0 0 14px; font-size:13px; color:var(--muted); }
+.howto { margin:0; padding-left:20px; font-size:13.5px; line-height:1.75; color:var(--fg2); }
+
+/* one column per model; with two models the large images meet in the middle */
+.cols { display:grid; grid-template-columns:repeat(var(--n, 2), minmax(0, 1fr)); gap:20px; margin-top:8px; }
+.col { --c:var(--accent); container-type:inline-size; min-width:0; }
+.inner { width:fit-content; max-width:100%; }
+.cols[data-n="1"] .inner { margin:0 auto; }
+.col.mirror .inner { margin-left:auto; }
+.colhead { display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; min-height:24px; margin-bottom:8px; }
+.colhead h3 { margin:0; font-size:15px; font-weight:650; }
+.secs { font-size:12px; color:var(--muted); }
+.psnr { margin-left:auto; font-size:13px; font-weight:650; color:var(--ok); font-variant-numeric:tabular-nums; }
+.psnr small { font-weight:500; color:var(--muted); }
+.view { --B:min(calc((100cqw - 8px) * .75), var(--Bmax, 4000px)); display:flex; align-items:flex-start; gap:8px; }
+.col.mirror .view { flex-direction:row-reverse; }
+.bigwrap { flex:none; width:var(--B); }
+.big { position:relative; width:100%; aspect-ratio:1; border-radius:12px; overflow:hidden; background:var(--well); }
+.big.flash { animation:flash .7s ease-out; }
+@keyframes flash { 0% { box-shadow:0 0 0 0 var(--c); } 25% { box-shadow:0 0 0 3px var(--c); } 100% { box-shadow:0 0 0 3px transparent; } }
+.big > img, .cmp img { position:absolute; inset:0; display:block; width:100%; height:100%; object-fit:contain; }
+.big > img.dim, .mini img.dim { opacity:.3; }
+.cmp { position:absolute; inset:0; }
+.cmpbefore { clip-path:inset(0 calc(100% - var(--x, 50%)) 0 0); }
+.cmpline { position:absolute; top:0; bottom:0; left:var(--x, 50%); width:2px; margin-left:-1px; background:#fff; box-shadow:0 0 0 1px rgba(0,0,0,.2); pointer-events:none; }
+.knob { position:absolute; top:50%; left:50%; display:grid; place-items:center; width:34px; height:34px; margin:-17px 0 0 -17px; border-radius:50%; background:#fff; color:var(--fg); box-shadow:0 1px 6px rgba(0,0,0,.35); }
+.knob svg { width:18px; height:18px; }
+.cmp:focus-within .knob { outline:2px solid var(--accent); outline-offset:2px; }
+.cmprange { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:ew-resize; -webkit-appearance:none; appearance:none; background:transparent; }
+.cmprange::-webkit-slider-runnable-track { height:100%; }
+.cmprange::-webkit-slider-thumb { -webkit-appearance:none; width:2px; height:100%; }
+.tag { position:absolute; z-index:2; max-width:calc(100% - 16px); padding:3px 9px; border-radius:999px; background:rgba(24,24,27,.62); color:#fff; font-size:12px; line-height:1.35; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; pointer-events:none; -webkit-backdrop-filter:blur(4px); backdrop-filter:blur(4px); }
+.tl { top:8px; left:8px; } .tr { top:8px; right:8px; } .bl { bottom:8px; left:8px; }
+.waitmsg { position:absolute; inset:0; display:grid; place-items:center; padding:20px; text-align:center; font-size:13.5px; font-weight:600; color:var(--fg2); }
+.timeline { display:flex; gap:6px; padding:9px 0 3px; }
+.timeline.clickable { cursor:pointer; }
+.tgroup { flex:1; display:flex; gap:2px; min-width:0; }
+.timeline.dense .tgroup { gap:0; border-radius:3px; overflow:hidden; }
+.tseg { flex:1; height:6px; border-radius:3px; background:var(--line); }
+.timeline.dense .tseg { border-radius:0; }
+.tseg.got { background:var(--c); opacity:.4; }
+.tseg.cur { background:var(--c); }
+.timeline:not(.dense) .tseg.cur { transform:scaleY(1.7); }
+.minis { flex:none; display:flex; flex-direction:column; gap:8px; width:calc((var(--B) - 16px) / 3); }
+.mini { position:relative; display:block; width:100%; aspect-ratio:1; padding:0; border:0; border-radius:10px; overflow:hidden; background:var(--well); cursor:pointer; box-shadow:0 0 0 1px var(--line); transition:box-shadow .15s; }
+.mini:hover { box-shadow:0 0 0 2px var(--line2); }
+.mini[aria-pressed=true] { box-shadow:0 0 0 2.5px var(--c); }
+.mini img { display:block; width:100%; height:100%; object-fit:cover; }
+.ml { position:absolute; left:0; right:0; bottom:0; padding:16px 7px 5px; background:linear-gradient(transparent, rgba(0,0,0,.66)); color:#fff; font-size:11.5px; font-weight:600; line-height:1.25; text-align:left; }
+.mbadge { position:absolute; top:6px; right:6px; padding:1px 6px; border-radius:999px; background:#fff; color:var(--fg2); font-size:10.5px; font-weight:600; box-shadow:0 1px 2px rgba(0,0,0,.2); }
+.mbadge:empty { display:none; }
+
+.replay { display:flex; flex-wrap:wrap; align-items:center; gap:10px 14px; margin-top:16px; padding:10px 14px; border:1px solid var(--line); border-radius:12px; background:#fafafa; }
+.iconbtn { display:inline-grid; place-items:center; width:34px; height:34px; border:1px solid var(--line2); border-radius:9px; background:#fff; cursor:pointer; }
+.iconbtn:hover { background:var(--well); }
+.iconbtn svg { width:14px; height:14px; fill:currentColor; }
+#scrub { flex:1; min-width:180px; }
+.kbd { font-size:11.5px; color:var(--muted); }
+
+.extras { display:grid; grid-template-columns:auto minmax(260px, 1fr); gap:14px 32px; margin-top:22px; padding-top:18px; border-top:1px solid var(--line); }
+.extras h2 { grid-column:1 / -1; display:flex; flex-wrap:wrap; align-items:baseline; gap:10px; margin:0; font-size:14px; }
+.cap { font-size:12.5px; font-weight:400; color:var(--muted); }
+.exfigs { display:flex; flex-wrap:wrap; gap:14px; }
+.exfigs figure { width:190px; margin:0; }
+.exfigs img { display:block; width:100%; aspect-ratio:1; border-radius:10px; background:var(--well); object-fit:contain; }
+.exfigs figcaption { margin-top:5px; font-size:12px; line-height:1.35; color:var(--muted); }
+.notes { align-self:start; margin:0; padding:12px 16px 12px 32px; border:1px solid var(--line); border-radius:12px; background:#fafafa; font-size:13px; line-height:1.6; color:var(--fg2); }
+.notes li + li { margin-top:4px; }
+
+@media (min-width:901px) { .view { --Bmax:max(260px, calc(100vh - 330px)); } }
+@media (max-width:900px) {   /* keep the models side by side; the small pictures move under the large one */
+  .view, .col.mirror .view { --B:100cqw; flex-direction:column; }
+  .minis { flex-direction:row; width:var(--B); }
+  .mini { flex:1 1 0; width:auto; min-width:0; }
+  .col .inner, .col.mirror .inner { margin:0 auto; }
+  .extras { grid-template-columns:1fr; }
+  .statusbox { flex-basis:100%; max-width:100%; }
+}
+@media (max-width:600px) { .cols { grid-template-columns:1fr; } }
+@media (max-width:640px) {
+  .wrap { padding-left:14px; padding-right:14px; }
+  .brand p { display:none; }
+  .runbox { width:100%; margin-left:0; }
+  .run { flex:1; }
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap topin">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#c8102e"/><path d="M11.2 22.5h10.3a4.2 4.2 0 0 0 .4-8.38a5.6 5.6 0 0 0-10.7 1.2a3.6 3.6 0 0 0 0 7.18z" fill="#fff"/></svg>
+      <div><h1>EMRDM Cloud Removal Demo</h1><p>Remove thin clouds from a satellite image and watch every sampling step as it is computed.</p></div>
+    </div>
+    <span class="badge" id="device"><i class="bdot"></i><span id="deviceText">Checking device…</span></span>
+  </div>
+</header>
+
+<section class="wrap pick" aria-label="Image">
+  <div class="strip" id="strip">
+    <button type="button" class="pic" id="uploadCard" data-id="upload" aria-pressed="false">
+      <span class="plus" aria-hidden="true">+</span>
+      <span class="pmeta"><span class="pt">Upload your own</span><span class="pr">Any satellite image</span><span class="pill">RGB + optional NIR</span></span>
+    </button>
+  </div>
+  <div class="uppanel" id="upPanel" hidden>
+    <label class="filebtn" id="rgbDrop"><input type="file" id="rgbFile" accept="image/*" class="vh"><span class="fbt">Choose color (RGB) image</span><span class="fbn" id="rgbName">Required · or drop a file here</span></label>
+    <label class="filebtn" id="nirDrop"><input type="file" id="nirFile" accept="image/*" class="vh"><span class="fbt">Choose near-infrared (NIR) image</span><span class="fbn" id="nirName">Optional · same scene, same size</span></label>
+    <button type="button" class="linkbtn" id="clearUp" hidden>Clear</button>
+    <p class="uphint">Without NIR, the RGB brightness is used instead (approximation). Images are center-cropped to a square and resized to 256×256.</p>
+  </div>
+</section>
+
+<section class="wrap controls" aria-label="Settings">
+  <div class="ctl"><span class="lbl">Models</span><div class="chips" id="models"></div></div>
+  <div class="ctl"><span class="lbl">Sampling</span>
+    <div class="seg" id="methodSeg" role="group" aria-label="Sampling">
+      <button type="button" data-v="mean4" aria-pressed="true" title="Run 4 times with different seeds and average them (slightly higher score, 4× slower)">Mean of 4</button>
+      <button type="button" data-v="default" aria-pressed="false" title="Run once (4× faster)">Single</button>
+    </div>
+  </div>
+  <div class="ctl"><span class="lbl">Steps</span>
+    <div class="seg" id="stepSeg" role="group" aria-label="Steps">
+      <button type="button" data-v="4" aria-pressed="true">4</button><button type="button" data-v="8" aria-pressed="false">8</button><button type="button" data-v="16" aria-pressed="false">16</button><button type="button" data-v="32" aria-pressed="false">32</button>
+    </div>
+    <span class="stepnote" id="stepNote">Paper setting</span>
+  </div>
+  <div class="ctl"><label class="lbl" for="seed">Seed</label><input class="num" type="number" id="seed" value="3407" min="0" step="1" inputmode="numeric"></div>
+  <div class="ctl"><label class="switch" id="normWrap"><input type="checkbox" id="normalize" class="vh" checked><span class="track" aria-hidden="true"></span><span>Match brightness</span></label></div>
+  <div class="runbox"><span class="eta" id="eta"></span><button type="button" class="run" id="run">Remove clouds</button></div>
+</section>
+
+<main class="wrap stage">
+  <div class="stagebar">
+    <div class="statusbox"><div class="status" id="status" role="status">Loading…</div><div class="runinfo" id="runInfo"></div></div>
+    <div class="progwrap" id="progWrap" hidden><div class="progress"><div id="bar"></div></div><span class="prog" id="prog"></span></div>
+    <div class="ctl" id="cmpCtl" hidden><span class="lbl">Compare with</span>
+      <div class="seg sm" id="cmpSeg" role="group" aria-label="Compare the result with"><button type="button" data-v="input" aria-pressed="true">Cloudy input</button><button type="button" data-v="ref" aria-pressed="false" id="cmpRefBtn">Reference</button></div>
+    </div>
+    <div class="seg sm" id="bandSeg" role="group" aria-label="Bands shown" hidden><button type="button" data-v="rgb" aria-pressed="true" title="Red, green, blue">RGB</button><button type="button" data-v="nir" aria-pressed="false" title="Near-infrared band (grayscale)">NIR</button></div>
+  </div>
+
+  <div class="empty" id="emptyBox">
+    <div class="emptyimg"><img id="emptyImg" alt="Selected image preview" hidden><div class="noimg" id="noImg">Your image will appear here</div><span class="tag tl" id="emptyTag" hidden></span></div>
+    <div class="emptytext">
+      <h2 id="emptyTitle">Loading…</h2>
+      <p class="sub2" id="emptySub"></p>
+      <ol class="howto">
+        <li>Pick an image above.</li>
+        <li>Choose the models and the sampling mode. Default: our model, mean of 4. The official weights are an optional download (see the README).</li>
+        <li>Press <b>Remove clouds</b>. Each step appears as soon as it is computed. With two models, both start from the same noise and take turns.</li>
+        <li>When it finishes, the process replays like a GIF. Click a small picture to change the large view. In <b>Result · before/after</b>, drag the handle to compare.</li>
+      </ol>
+    </div>
+  </div>
+
+  <div class="cols" id="cols" hidden></div>
+
+  <div class="replay" id="replay" hidden>
+    <button type="button" class="iconbtn" id="play" aria-label="Pause"></button>
+    <input type="range" id="scrub" min="0" max="0" value="0" aria-label="Scrub through the steps">
+    <span class="prog" id="frameLabel"></span>
+    <div class="seg sm" id="speedSeg" role="group" aria-label="Replay speed"><button type="button" data-v="700" aria-pressed="false">Slow</button><button type="button" data-v="400" aria-pressed="true">Normal</button><button type="button" data-v="180" aria-pressed="false">Fast</button></div>
+    <span class="kbd">Space: play/pause · ← →: one step</span>
+  </div>
+
+  <section class="extras" id="extras" hidden>
+    <h2>Input and reference <span class="cap" id="exCap"></span></h2>
+    <div class="exfigs">
+      <figure><img id="inImg" alt="Cloudy input"><figcaption id="inCap"></figcaption></figure>
+      <figure id="refFig"><img id="refImg" alt="Clear reference"><figcaption id="refCap"></figcaption></figure>
+      <figure id="diffFig" hidden><img id="diffImg" alt="Difference between the models"><figcaption id="diffCap"></figcaption></figure>
+    </div>
+    <ul class="notes" id="notes"></ul>
+  </section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const SEC_PER_CALL = 1.9;   // measured on an Apple M5 (MPS): one network evaluation takes about 1.9 s; about the same on its CPU
+const PALETTE = ['#c8102e', '#2563eb', '#7c3aed', '#0f766e', '#c2410c'];
+const ICON_PLAY = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9.5-5.5z"/></svg>';
+const ICON_PAUSE = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z"/></svg>';
+const COL_HTML = `
+<div class="inner">
+  <header class="colhead"><span class="mdot"></span><h3></h3><span class="secs"></span><span class="psnr"></span></header>
+  <div class="view">
+    <div class="bigwrap">
+      <div class="big">
+        <img class="bigimg" alt="">
+        <div class="cmp" hidden>
+          <img class="cmpafter" alt="Result"><img class="cmpbefore" alt="Comparison image">
+          <div class="cmpline"><span class="knob"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 5.5L3 10l4.5 4.5M12.5 5.5L17 10l-4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
+          <span class="tag tl cmpL"></span><span class="tag tr cmpR"></span>
+          <input type="range" class="cmprange" min="0" max="100" step="1" aria-label="Before/after divider (drag left to see more of the result)">
+        </div>
+        <div class="waitmsg" hidden>The result appears here<br>after the first sample finishes</div>
+        <span class="tag tl viewtag"></span>
+        <span class="tag bl steptag" hidden></span>
+      </div>
+      <div class="timeline" title="Step timeline. After the run, click it to jump to a step."></div>
+    </div>
+    <div class="minis">
+      <button type="button" class="mini" data-v="state"><img alt=""><span class="ml">Sampler state</span></button>
+      <button type="button" class="mini" data-v="estimate"><img alt=""><span class="ml">Clear-sky estimate</span></button>
+      <button type="button" class="mini" data-v="result"><img alt=""><span class="ml">Result · before/after</span><span class="mbadge"></span></button>
+    </div>
+  </div>
+</div>`;
+
+let EX = [];
+const COLOR = {};
+let selected = null, method = 'mean4', steps = 4, band = 'rgb', view = 'state', cmpX = 50, cmpLeft = 'input', speed = 400;
+let upRGB = null, upNIR = null, upURL = null;
+let ctrl = null, S = null, timer = null, paused = false;
+const RUNS = {};   // last run per image, so going back to an image shows its result again without recomputing
+
+const short = (label) => (label || '').split(' (')[0];
+const pick = (pair) => (pair ? pair[band] : '');
+const running = () => ctrl !== null;
+const chosen = () => [...document.querySelectorAll('#models .chip[aria-pressed="true"]')].map((b) => b.dataset.id);
+const uploadSig = () => (upRGB ? [upRGB.name, upRGB.size, upRGB.lastModified, upNIR ? `${upNIR.name}:${upNIR.size}` : ''].join('|') : '');
+const keyOf = (id) => (id === 'upload' ? 'upload|' + uploadSig() : id);
+const readFile = (f) => new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => bad(r.error); r.readAsDataURL(f); });
+function setSrc(img, src) { if (src && img.getAttribute('src') !== src) img.src = src; }
+function setStatus(text, err) { $('status').textContent = text; $('status').classList.toggle('err', !!err); }
+function bindSeg(id, cb) {
+  $(id).addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b || b.disabled) return;
+    $(id).querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    cb(b.dataset.v);
+  });
+}
+
+async function init() {
+  let m, ex;
+  try {
+    [m, ex] = await Promise.all([fetch('/api/models').then((r) => r.json()), fetch('/api/examples').then((r) => r.json())]);
+  } catch (e) {
+    setStatus('Could not reach the demo server. Check that it is running.', true);
+    return;
+  }
+  $('deviceText').textContent = m.device === 'mps' ? 'Apple GPU (MPS)' : m.device.toUpperCase();
+  $('device').classList.toggle('on', m.device !== 'cpu');
+  m.models.forEach((x, i) => { COLOR[x.id] = PALETTE[i % PALETTE.length]; });
+  for (const x of m.models) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'chip'; b.dataset.id = x.id; b.dataset.avail = x.available ? '1' : '';
+    b.style.setProperty('--c', COLOR[x.id]);
+    b.setAttribute('aria-pressed', String(x.available && (x.id === 'ours_s3407' || x.id === 'official')));
+    b.disabled = !x.available;
+    b.innerHTML = '<span class="mdot"></span><span class="cl"></span><svg class="ck" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5"/></svg>';
+    b.querySelector('.cl').textContent = short(x.label) + (x.available ? '' : ' (optional, not downloaded)');
+    b.title = x.label + (x.note ? '\n' + x.note : '');
+    b.addEventListener('click', () => { b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true')); updateEta(); });
+    $('models').appendChild(b);
+  }
+  EX = ex;
+  for (const e of EX) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'pic'; b.dataset.id = e.id; b.setAttribute('aria-pressed', 'false');
+    b.innerHTML = '<img alt=""><span class="pmeta"><span class="pt"></span><span class="pr"></span><span class="pill"></span></span>';
+    if (e.thumb) b.querySelector('img').src = e.thumb;
+    b.querySelector('.pt').textContent = e.title;
+    b.querySelector('.pr').textContent = e.region || '';
+    const pill = b.querySelector('.pill');
+    pill.textContent = e.kind === 'cuhk' ? 'CUHK-CR1 · 0.5 m' : 'Sentinel-2 · 10 m';
+    pill.classList.toggle('cuhk', e.kind === 'cuhk');
+    b.title = [e.title + (e.region ? ' · ' + e.region : ''), e.tag, e.subtitle].filter(Boolean).join('\n');
+    b.addEventListener('click', () => select(e.id));
+    $('strip').insertBefore(b, $('uploadCard'));
+  }
+  select(EX.length ? EX[0].id : 'upload');
+  updateEta();
+}
+
+function select(id) {
+  if (running() || (id === selected && id !== 'upload')) return;
+  selected = id;
+  document.querySelectorAll('.pic').forEach((c) => c.setAttribute('aria-pressed', String(c.dataset.id === id)));
+  $('upPanel').hidden = id !== 'upload';
+  const e = EX.find((x) => x.id === id), cuhk = !!e && e.kind === 'cuhk';
+  $('normalize').disabled = cuhk;
+  $('normWrap').classList.toggle('off', cuhk);
+  $('normWrap').title = cuhk
+    ? 'CUHK-CR1 test images are already the same kind as the training data, so brightness matching is not used.'
+    : 'Rescales Sentinel-2 and uploaded images to the brightness range of the CUHK-CR1 training images.';
+  stopTimer();
+  S = RUNS[keyOf(id)] || null;
+  showStage();
+}
+
+function showStage() {
+  const has = !!S;
+  $('emptyBox').hidden = has;
+  ['cols', 'extras', 'progWrap', 'bandSeg'].forEach((k) => { $(k).hidden = !has; });
+  $('replay').hidden = !has || S.replayIndex == null;
+  if (!has) {
+    fillEmpty();
+    $('runInfo').textContent = '';
+    $('cmpCtl').hidden = true;
+    setStatus(selected === 'upload' && !upRGB ? 'Upload a color (RGB) image first.' : 'Ready. Press Remove clouds to start.');
+    return;
+  }
+  buildStage();
+  restoreStatus();
+  if (S.replayIndex != null) { $('scrub').max = maxFrames() - 1; updatePlayBtn(); tick(); } else renderAll();
+}
+
+function fillEmpty() {
+  const e = EX.find((x) => x.id === selected);
+  let src = '';
+  if (e) {
+    src = e.thumb || '';
+    $('emptyTitle').textContent = e.title + (e.region ? ' · ' + e.region : '');
+    $('emptySub').textContent = `${e.tag} · ${e.subtitle}`;
+    $('emptyTag').textContent = e.kind === 'cuhk' ? 'Model input' : 'Natural-color preview';
+  } else {
+    src = upURL || '';
+    $('emptyTitle').textContent = 'Your own image';
+    $('emptySub').textContent = upRGB
+      ? upRGB.name + (upNIR ? ' + ' + upNIR.name : ' · no NIR, so the RGB brightness will be used instead (approximation)')
+      : 'Choose a color (RGB) image above, or drop one onto the button.';
+    $('emptyTag').textContent = 'Preview';
+  }
+  $('emptyImg').hidden = !src;
+  if (src) $('emptyImg').src = src;
+  $('noImg').hidden = !!src;
+  $('emptyTag').hidden = !src;
+}
+
+function buildStage() {
+  const st = S.start, n = st.models.length, per = st.steps + 1, cols = $('cols');
+  cols.innerHTML = '';
+  cols.dataset.n = n;
+  cols.style.setProperty('--n', n);
+  cols.style.setProperty('--x', cmpX + '%');
+  st.models.forEach((m, idx) => {
+    const col = document.createElement('article');
+    col.className = 'col' + (n === 2 && idx === 0 ? ' mirror' : '');
+    col.id = 'c_' + m.id;
+    col.style.setProperty('--c', COLOR[m.id] || PALETTE[idx % PALETTE.length]);
+    col.innerHTML = COL_HTML;
+    col.querySelector('h3').textContent = m.label;
+    const tl = col.querySelector('.timeline');
+    tl.classList.toggle('dense', st.samples * per > 40);
+    tl.classList.toggle('clickable', S.replayIndex != null);
+    for (let j = 0; j < st.samples; j++) {
+      const g = document.createElement('div');
+      g.className = 'tgroup';
+      for (let k = 0; k < per; k++) { const s = document.createElement('span'); s.className = 'tseg'; s.dataset.i = j * per + k; g.appendChild(s); }
+      tl.appendChild(g);
+    }
+    col.querySelector('.cmprange').value = cmpX;
+    cols.appendChild(col);
+  });
+  const mode = st.samples > 1 ? `mean of ${st.samples}` : 'single run';
+  $('runInfo').textContent = `This result: ${mode} · ${st.steps} steps${st.steps !== 4 ? ' (not the paper setting)' : ''} · sampling seed ${st.seed}`;
+  $('exCap').textContent = `${S.title} · sampling seed ${st.seed}` + (st.samples > 1 ? ' (the 4 samples use +0, +10M, +20M, +30M)' : '');
+  $('cmpRefBtn').textContent = st.ref ? short(st.ref_label) : 'Reference';
+  const notes = [...st.notes];
+  if (n >= 2) notes.unshift('Both models start from the same input and the same noise (same seed), so the differences come from the weights.');
+  notes.push('Sampler state is the picture the sampler holds at that step (still noisy). Clear-sky estimate is the model’s prediction of the clear image at that step.');
+  $('notes').textContent = '';
+  for (const t of notes) { const li = document.createElement('li'); li.textContent = t; $('notes').appendChild(li); }
+}
+
+function frameText(f) {
+  const st = S.start, body = f.step === 0 ? `start · σ ${f.sigma}` : `step ${f.step}/${st.steps} · σ ${f.sigma}`;
+  return st.samples > 1 ? `Sample ${f.sample}/${st.samples} · ${body}` : body[0].toUpperCase() + body.slice(1);
+}
+
+function renderCol(mid, live) {
+  const col = $('c_' + mid);
+  if (!col) return;
+  const q = (s) => col.querySelector(s), st = S.start, fr = S.frames[mid];
+  const idx = fr.length ? (S.replayIndex == null ? fr.length - 1 : Math.min(S.replayIndex, fr.length - 1)) : -1;
+  const f = idx >= 0 ? fr[idx] : null, input = pick(st.input), res = S.result[mid], fin = S.done[mid];
+  const stateSrc = f ? pick(f.state) : input, estSrc = f && f.estimate ? pick(f.estimate) : input;
+  // small pictures: live previews that also choose the large view
+  setSrc(q('.mini[data-v="state"] img'), stateSrc);
+  setSrc(q('.mini[data-v="estimate"] img'), estSrc);
+  const rImg = q('.mini[data-v="result"] img');
+  setSrc(rImg, res ? pick(res.mean) : input);
+  rImg.classList.toggle('dim', !res);
+  q('.mbadge').textContent = !res ? 'waiting' : st.samples > 1 ? (fin ? `mean of ${st.samples}` : `mean ${res.sample}/${st.samples}`) : (fin ? 'final' : '');
+  col.querySelectorAll('.mini').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === view)));
+  // large view
+  const img = q('.bigimg'), vt = q('.viewtag'), stt = q('.steptag');
+  const isCmp = view === 'result' && !!res, waiting = view === 'result' && !res;
+  q('.cmp').hidden = !isCmp; img.hidden = isCmp; vt.hidden = isCmp; q('.waitmsg').hidden = !waiting;
+  img.classList.toggle('dim', waiting);
+  stt.hidden = !f || view === 'result';
+  if (f) stt.textContent = frameText(f);
+  if (view === 'state') { setSrc(img, stateSrc); vt.textContent = f ? 'Sampler state' : 'Cloudy input · not started'; }
+  else if (view === 'estimate') { setSrc(img, estSrc); vt.textContent = f && f.estimate ? 'Clear-sky estimate' : 'No estimate yet · cloudy input'; }
+  else if (waiting) { setSrc(img, input); vt.textContent = 'Waiting for the result'; }
+  else {
+    const useRef = cmpLeft === 'ref' && !!st.ref;
+    setSrc(q('.cmpbefore'), useRef ? pick(st.ref) : input);
+    setSrc(q('.cmpafter'), pick(res.mean));
+    q('.cmpL').textContent = useRef ? short(st.ref_label) : 'Cloudy input';
+    q('.cmpR').textContent = 'Result' + (st.samples > 1 ? (fin ? ` · mean of ${st.samples}` : ` · mean ${res.sample}/${st.samples}`) : '');
+  }
+  img.alt = vt.textContent;
+  // timeline and header
+  col.querySelectorAll('.tseg').forEach((s, i) => { s.classList.toggle('got', i < fr.length && i !== idx); s.classList.toggle('cur', i === idx); });
+  q('.secs').textContent = fin ? `took ${fin.seconds} s` : '';
+  const ps = fin && fin.psnr != null ? fin.psnr : res && res.psnr != null ? res.psnr : null, pe = q('.psnr');
+  pe.textContent = '';
+  if (ps != null) {
+    pe.append(`PSNR ${st.psnr_input} → ${ps} dB`);
+    if (!fin && st.samples > 1) { const sm = document.createElement('small'); sm.textContent = ` (mean ${res.sample}/${st.samples})`; pe.append(sm); }
+  }
+  if (live) { const big = q('.big'); big.classList.remove('flash'); void big.offsetWidth; big.classList.add('flash'); }
+}
+
+function renderExtras() {
+  const st = S.start;
+  setSrc($('inImg'), pick(st.input));
+  $('inCap').textContent = 'Cloudy input (exactly what the model gets)' + (st.psnr_input != null ? ` · PSNR ${st.psnr_input} dB` : '');
+  $('refFig').hidden = !st.ref;
+  if (st.ref) { setSrc($('refImg'), pick(st.ref)); $('refCap').textContent = st.ref_label; }
+  $('diffFig').hidden = !S.diff;
+  if (S.diff) { setSrc($('diffImg'), pick(S.diff.image)); $('diffCap').textContent = `Difference between the models ${S.diff.label} · mean ${S.diff.mean_abs}/255`; }
+}
+
+function renderAll() {
+  if (!S) return;
+  for (const m of S.start.models) renderCol(m.id, false);
+  renderExtras();
+  $('cmpCtl').hidden = !(view === 'result' && S.start.ref);
+}
+
+function setProgress() {
+  if (!S) return;
+  const st = S.start, total = st.models.length * st.samples * (st.steps + 1), calls = st.models.length * st.samples * st.steps;
+  let got = 0, done = 0, secs = 0;
+  for (const m of st.models) for (const f of S.frames[m.id]) { got++; if (f.step > 0) { done++; secs += f.seconds; } }
+  $('bar').style.width = (100 * got / total).toFixed(1) + '%';
+  const elapsed = S.elapsed != null ? S.elapsed : (Date.now() - S.t0) / 1000;
+  let t = `${got}/${total} frames · ${Math.round(elapsed)} s`;
+  if (S.elapsed == null && done > 0 && done < calls) t += ` · ~${Math.max(1, Math.round((calls - done) * secs / done))} s left`;
+  $('prog').textContent = t;
+}
+
+function restoreStatus() {
+  if (S.error) setStatus('Failed: ' + S.error, true);
+  else if (S.finished) setStatus(`Done in ${S.seconds} s. The process now replays like a GIF. Click a small picture to change the large view.`);
+  else if (S.aborted) setStatus('Stopped. The steps received so far are kept.');
+  setProgress();
+}
+
+function handle(ev, meta) {
+  if (ev.type === 'start') {
+    S = { start: ev, key: meta.key, title: meta.title, frames: {}, result: {}, done: {}, diff: null,
+          replayIndex: null, t0: Date.now(), finished: false, aborted: false, error: null, seconds: null, elapsed: null };
+    for (const m of ev.models) S.frames[m.id] = [];
+    RUNS[meta.key] = meta.S = S;
+    $('emptyBox').hidden = true;
+    $('replay').hidden = true;
+    ['cols', 'extras', 'progWrap', 'bandSeg'].forEach((k) => { $(k).hidden = false; });
+    buildStage(); renderAll(); setProgress();
+    return;
+  }
+  if (ev.type === 'error') throw new Error(ev.error);
+  if (!meta.S || S !== meta.S) return;
+  if (ev.type === 'status') setStatus(ev.text);
+  else if (ev.type === 'frame') {
+    S.frames[ev.model].push(ev);
+    renderCol(ev.model, true); setProgress();
+    setStatus('Running… each picture updates as soon as its step is computed.');
+  }
+  else if (ev.type === 'sample_done') { S.result[ev.model] = ev; renderCol(ev.model, false); }
+  else if (ev.type === 'model_done') { S.done[ev.model] = ev; renderCol(ev.model, false); }
+  else if (ev.type === 'diff') { S.diff = ev; renderExtras(); }
+  else if (ev.type === 'done') {
+    S.finished = true; S.seconds = ev.seconds; S.elapsed = ev.seconds;
+    restoreStatus(); startReplay(false);
+  }
+}
+
+async function run() {
+  if (running()) { ctrl.abort(); return; }
+  const models = chosen();
+  if (!models.length) return setStatus('Select at least one model.', true);
+  const seed = Number($('seed').value);
+  if (!Number.isInteger(seed) || seed < 0 || seed > 1e9) return setStatus('Seed must be a whole number from 0 to 1,000,000,000.', true);
+  const body = { models, method, steps, seed, normalize: $('normalize').checked };
+  const e = EX.find((x) => x.id === selected);
+  if (selected === 'upload') {
+    if (!upRGB) return setStatus('Upload a color (RGB) image first.', true);
+    try { body.source = { type: 'upload', rgb: await readFile(upRGB), nir: upNIR ? await readFile(upNIR) : null }; }
+    catch (err) { return setStatus('Could not read the image file.', true); }
+  } else body.source = { type: 'example', id: selected };
+  const meta = { key: keyOf(selected), title: e ? e.title : 'Your own image', S: null };
+  stopTimer(); paused = false;
+  if (view === 'result') view = 'state';   // a new run should be watched step by step in the large view
+  ctrl = new AbortController();
+  setRunning(true); setStatus('Starting…');
+  try {
+    const r = await fetch('/api/stream', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ctrl.signal });
+    if (!r.ok) {
+      let msg = `${r.status} ${r.statusText}`;
+      try { msg = (await r.json()).error || msg; } catch (_) { /* keep the HTTP status text */ }
+      throw new Error(msg);
+    }
+    const reader = r.body.getReader(), dec = new TextDecoder();
+    let buf = '';
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let i;
+      while ((i = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, i);
+        buf = buf.slice(i + 1);
+        if (line.trim()) handle(JSON.parse(line), meta);
+      }
+    }
+    if (!meta.S || !meta.S.finished) throw new Error('The connection to the server was cut off.');
+  } catch (err) {
+    const live = meta.S && !meta.S.finished ? meta.S : null;
+    if (live) live.elapsed = (Date.now() - live.t0) / 1000;
+    if (err.name === 'AbortError') { if (live) live.aborted = true; setStatus('Stopped. The steps received so far are kept.'); }
+    else { if (live) live.error = err.message; setStatus('Failed: ' + err.message, true); }
+    if (live && S === live) { setProgress(); startReplay(true); }
+  } finally {
+    ctrl = null;
+    setRunning(false);
+  }
+}
+
+function setRunning(on) {
+  const b = $('run');
+  b.classList.toggle('stop', on);
+  b.textContent = on ? 'Stop' : 'Remove clouds';
+  document.querySelectorAll('#models .chip').forEach((c) => { c.disabled = on || !c.dataset.avail; });
+  document.querySelectorAll('#methodSeg button, #stepSeg button, .pic, #upPanel input, #upPanel button').forEach((x) => { x.disabled = on; });
+  $('seed').disabled = on;
+  const e = EX.find((x) => x.id === selected);
+  $('normalize').disabled = on || (!!e && e.kind === 'cuhk');
+  updateEta();
+}
+
+function updateEta() {
+  const n = chosen().length, samples = method === 'mean4' ? 4 : 1;
+  $('eta').textContent = n ? `≈ ${Math.round(n * samples * steps * SEC_PER_CALL)} s` : 'Pick a model';
+  $('eta').title = n ? `${n} model${n > 1 ? 's' : ''} × ${samples} sample${samples > 1 ? 's' : ''} × ${steps} steps × ~${SEC_PER_CALL} s per step (measured on this Mac)` : '';
+  $('stepNote').textContent = steps === 4 ? 'Paper setting' : 'Not the paper setting';
+  $('stepNote').classList.toggle('warn', steps !== 4);
+  $('run').disabled = !running() && !n;
+}
+
+/* replay (GIF-like loop over the frames that were streamed) */
+function maxFrames() { return S ? Math.max(0, ...S.start.models.map((m) => S.frames[m.id].length)) : 0; }
+function stopTimer() { clearTimeout(timer); timer = null; }
+function updatePlayBtn() { $('play').innerHTML = paused ? ICON_PLAY : ICON_PAUSE; $('play').setAttribute('aria-label', paused ? 'Play' : 'Pause'); }
+function startReplay(atEnd) {
+  const n = maxFrames();
+  if (n < 2) return;
+  S.replayIndex = atEnd ? n - 1 : 0;
+  paused = !!atEnd;
+  $('replay').hidden = false;
+  $('scrub').max = n - 1;
+  updatePlayBtn();
+  document.querySelectorAll('.timeline').forEach((t) => t.classList.add('clickable'));
+  tick();
+}
+function tick() {
+  stopTimer();
+  if (!S || S.replayIndex == null) return;
+  const n = maxFrames(), i = S.replayIndex, fr0 = S.frames[S.start.models[0].id], f = fr0[Math.min(i, fr0.length - 1)];
+  $('scrub').value = i;
+  renderAll();
+  $('frameLabel').textContent = f ? `${i + 1}/${n} · ${frameText(f)}` : '';
+  if (paused) return;
+  const hold = i === n - 1 ? 3 : f && f.step === S.start.steps ? 2 : 1;   // linger on each sample's final frame
+  timer = setTimeout(() => { S.replayIndex = (i + 1) % n; tick(); }, speed * hold);
+}
+function togglePlay() { if (!S || S.replayIndex == null) return; paused = !paused; updatePlayBtn(); tick(); }
+function jumpTo(i) { paused = true; updatePlayBtn(); S.replayIndex = i; tick(); }
+function setView(v) { view = v; if (S) renderAll(); }
+
+/* uploads */
+function setUpload(kind, file) {
+  if (kind === 'rgb') {
+    if (upURL) URL.revokeObjectURL(upURL);
+    upRGB = file;
+    upURL = file ? URL.createObjectURL(file) : null;
+  } else upNIR = file;
+  $('rgbName').textContent = upRGB ? upRGB.name : 'Required · or drop a file here';
+  $('nirName').textContent = upNIR ? upNIR.name : 'Optional · same scene, same size';
+  $('rgbDrop').classList.toggle('has', !!upRGB);
+  $('nirDrop').classList.toggle('has', !!upNIR);
+  $('clearUp').hidden = !upRGB && !upNIR;
+  select('upload');
+}
+$('rgbFile').addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) setUpload('rgb', f); });
+$('nirFile').addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) setUpload('nir', f); });
+$('clearUp').addEventListener('click', () => { upNIR = null; setUpload('rgb', null); });
+for (const [id, kind] of [['rgbDrop', 'rgb'], ['nirDrop', 'nir'], ['uploadCard', 'rgb']]) {
+  const z = $(id);
+  z.addEventListener('dragover', (e) => { e.preventDefault(); if (!running()) z.classList.add('over'); });
+  z.addEventListener('dragleave', () => z.classList.remove('over'));
+  z.addEventListener('drop', (e) => { e.preventDefault(); z.classList.remove('over'); const f = e.dataTransfer.files[0]; if (f && !running()) setUpload(kind, f); });
+}
+window.addEventListener('dragover', (e) => e.preventDefault());   // a missed drop must not navigate away
+window.addEventListener('drop', (e) => e.preventDefault());
+
+/* controls */
+bindSeg('methodSeg', (v) => { method = v; updateEta(); });
+bindSeg('stepSeg', (v) => { steps = +v; updateEta(); });
+bindSeg('bandSeg', (v) => { band = v; renderAll(); });
+bindSeg('cmpSeg', (v) => { cmpLeft = v; renderAll(); });
+bindSeg('speedSeg', (v) => { speed = +v; if (!paused) tick(); });
+$('uploadCard').addEventListener('click', () => select('upload'));
+$('run').addEventListener('click', run);
+$('play').addEventListener('click', togglePlay);
+$('scrub').addEventListener('input', () => { if (S && S.replayIndex != null) jumpTo(+$('scrub').value); });
+$('cols').addEventListener('click', (e) => {
+  const mini = e.target.closest('.mini');
+  if (mini) { setView(mini.dataset.v); return; }
+  const tl = e.target.closest('.timeline');
+  if (!tl || !S || S.replayIndex == null || running()) return;
+  let best = null, bestD = Infinity;
+  tl.querySelectorAll('.tseg').forEach((s) => {
+    const r = s.getBoundingClientRect(), d = e.clientX < r.left ? r.left - e.clientX : e.clientX > r.right ? e.clientX - r.right : 0;
+    if (d < bestD) { bestD = d; best = s; }
+  });
+  if (best) jumpTo(Math.min(+best.dataset.i, maxFrames() - 1));
+});
+$('cols').addEventListener('input', (e) => {   // before/after divider, kept in sync across models
+  if (!e.target.classList.contains('cmprange')) return;
+  cmpX = +e.target.value;
+  $('cols').style.setProperty('--x', cmpX + '%');
+  document.querySelectorAll('.cmprange').forEach((r) => { if (r !== e.target) r.value = cmpX; });
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); run(); return; }
+  const t = e.target;
+  if (t.closest && t.closest('input, textarea, select, [contenteditable]')) return;
+  if (!S || S.replayIndex == null || $('replay').hidden || running()) return;
+  if (e.key === ' ' && !(t.closest && t.closest('button'))) { e.preventDefault(); togglePlay(); }
+  else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+    e.preventDefault();
+    const n = maxFrames();
+    jumpTo((S.replayIndex + (e.key === 'ArrowRight' ? 1 : n - 1)) % n);
+  }
+});
+init();
+</script>
+</body>
+</html>

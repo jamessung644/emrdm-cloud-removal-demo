@@ -1,0 +1,38 @@
+{
+ "place": "Yunlin farmland, Taiwan",
+ "lon": 120.4,
+ "lat": 23.7,
+ "size_px": 256,
+ "pixel_m": 10,
+ "crs": "EPSG:32651",
+ "tile": "MGRS-51QTG",
+ "cloudy": {
+  "id": "S2C_51QTG_20261115_0_L2A",
+  "date": "2026-11-15",
+  "scl_window": {
+   "nodata": 0.0,
+   "shadow": 0.0,
+   "medium": 0.43634033203125,
+   "high": 0.00433349609375,
+   "cirrus": 0.0,
+   "cloud": 0.440673828125
+  }
+ },
+ "clear": {
+  "id": "S2A_51QTG_20261117_0_L2A",
+  "date": "2026-11-17",
+  "scl_window": {
+   "nodata": 0.0,
+   "shadow": 0.0,
+   "medium": 0.0,
+   "high": 0.0,
+   "cirrus": 0.0,
+   "cloud": 0.0
+  }
+ },
+ "days_apart": 2,
+ "bands": "R,G,B,NIR = B04,B03,B02,B08 surface reflectance (scale/offset from STAC raster:bands)",
+ "source": "Copernicus Sentinel-2 L2A via https://earth-search.aws.element84.com/v1",
+ "license": "Copernicus Sentinel data, free and open (contains modified Copernicus Sentinel data)",
+ "downloaded": "2026-12-09T14:04:49"
+}

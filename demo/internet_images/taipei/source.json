@@ -1,0 +1,38 @@
+{
+ "place": "Taipei, Taiwan",
+ "lon": 121.52,
+ "lat": 25.04,
+ "size_px": 256,
+ "pixel_m": 10,
+ "crs": "EPSG:32651",
+ "tile": "MGRS-51RUH",
+ "cloudy": {
+  "id": "S2C_51RUH_20260817_0_L2A",
+  "date": "2026-08-17",
+  "scl_window": {
+   "nodata": 0.0,
+   "shadow": 0.0062255859375,
+   "medium": 0.57330322265625,
+   "high": 0.353271484375,
+   "cirrus": 0.002197265625,
+   "cloud": 0.92877197265625
+  }
+ },
+ "clear": {
+  "id": "S2A_51RUH_20260531_0_L2A",
+  "date": "2026-05-31",
+  "scl_window": {
+   "nodata": 0.0,
+   "shadow": 0.0,
+   "medium": 0.000244140625,
+   "high": 0.01141357421875,
+   "cirrus": 0.0,
+   "cloud": 0.01165771484375
+  }
+ },
+ "days_apart": 78,
+ "bands": "R,G,B,NIR = B04,B03,B02,B08 surface reflectance (scale/offset from STAC raster:bands)",
+ "source": "Copernicus Sentinel-2 L2A via https://earth-search.aws.element84.com/v1",
+ "license": "Copernicus Sentinel data, free and open (contains modified Copernicus Sentinel data)",
+ "downloaded": "2026-12-09T14:04:03"
+}
