@@ -22,10 +22,11 @@ RGB_NIR = [3, 2, 1, 7]   # B4, B3, B2, B8 of the 13 Sentinel-2 bands
 
 
 def kinds(place):
-    """Which of the two models have prepared inputs for this place."""
+    """Which of these models have prepared inputs for this place."""
     f = INPUTS / place / 'source.json'
     meta = json.loads(f.read_text()) if f.exists() else {}
-    return [k for k, key in (('radar', 'radar_model'), ('three', 'three_photo_model')) if key in meta]
+    found = [k for k, key in (('radar', 'radar_model'), ('three', 'three_photo_model')) if key in meta]
+    return found + ['mix'] * ('three' in found and (INPUTS / place / 'scl_dates.npz').exists())   # 'mix': see combine.py
 
 
 def stretch_to(ref_dn):

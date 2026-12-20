@@ -35,9 +35,29 @@ MODEL_FILES = {
     'three': ('3 photos (official Sen2_MTC_New weights)', ROOT / 'assets' / 'sen2mtcnew' / 'sen2mtcnew.ckpt',
               'Three photos of the same place on different dates. Only for Taipei, Yunlin and Zhongli. Exploratory.'),
 }
-KIND = {'radar': 'radar', 'three': 'three'}            # every other model reads one RGB + NIR photo ('photo')
-PAPER_STEPS = {'photo': 4, 'radar': 5, 'three': 5}     # num_steps of the official test configurations
-SEC_PER_STEP = {'photo': 1.9, 'radar': 1.9, 'three': 0.6}   # measured on an Apple M5 (MPS), for the time estimate only
+KIND = {'radar': 'radar', 'three': 'three'}            # every other file reads one RGB + NIR photo ('photo')
+GET = {'official': '--official', 'radar': '--radar', 'three': '--three'}   # get_weights.py options of the optional files
+PAPER_STEPS = {'photo': 4, 'color': 4, 'radar': 5, 'three': 5, 'mix': 5}   # num_steps of the official test configurations
+SEC_PER_STEP = {'photo': 1.9, 'color': 1.9, 'radar': 1.9, 'three': 0.6, 'mix': 5.2}   # measured on an Apple M5 (MPS), for the time estimate only
+
+# What the page offers: id -> label, kind, the weight files it uses (one after the other), note
+_COLOR = 'One photo, color only. The near-infrared band is replaced by the brightness of the photo. Not the setting of the paper. '
+_NIR = 'One photo, color and near-infrared: the setting of the paper. '
+_MIX = ("The one-photo model cleans the cloudy parts of three photos. Then the authors' 3-photo model joins them. Only for Taipei, "
+        'Yunlin and Zhongli. My combination, no new training. ')
+CHOICES = {}
+for _id, _who, _file, _note in (('official', 'Official EMRDM', 'official', "The EMRDM authors' CUHK-CR1 weights."),
+                                ('ours', 'Our EMRDM', 'ours_s3407', 'Our reproduction, trained from scratch on CUHK-CR1 (500 epochs).')):
+    CHOICES[_id + '_rgb'] = (_who + ' (color only)', 'color', (_file,), _COLOR + _note)
+    CHOICES[_id + '_three'] = (_who + ' + 3 photos', 'mix', (_file, 'three'), _MIX + _note)
+    CHOICES[_id + '_nir'] = (_who + ' + NIR', 'photo', (_file,), _NIR + _note)
+CHOICES['three'] = ('3 photos alone (official Sen2_MTC_New weights)', 'three', ('three',), MODEL_FILES['three'][2])
+CHOICES['radar'] = (MODEL_FILES['radar'][0], 'radar', ('radar',), MODEL_FILES['radar'][2])
+GROUPS = [   # the page shows one group at a time
+    {'id': 'rgb', 'title': '1. EMRDM', 'sub': 'One photo, color only', 'ids': ['official_rgb', 'ours_rgb']},
+    {'id': 'three', 'title': '2. EMRDM + 3 photos', 'sub': 'Three dates, color + NIR', 'ids': ['official_three', 'ours_three']},
+    {'id': 'nir', 'title': '3. EMRDM + NIR', 'sub': 'One photo, color + near-infrared', 'ids': ['official_nir', 'ours_nir']},
+    {'id': 'more', 'title': 'Other models', 'sub': '3 photos alone, photo + radar', 'ids': ['three', 'radar']}]
 
 
 def kind_of(key):
@@ -141,10 +161,15 @@ class Engine:
             key = p.stem
             if not any(v[1] == p for v in MODEL_FILES.values()):
                 MODEL_FILES[key] = (p.stem, p, 'Extra checkpoint (demo/models)')
+                CHOICES[key] = (p.stem, 'photo', (key,), 'Extra checkpoint (demo/models)'); GROUPS[-1]['ids'].append(key)
 
     def model_list(self):
-        return [{'id': k, 'label': v[0], 'note': v[2], 'available': v[1].exists(), 'kind': kind_of(k),
-                 'steps': PAPER_STEPS[kind_of(k)], 'sec': SEC_PER_STEP[kind_of(k)]} for k, v in MODEL_FILES.items()]
+        out = []
+        for k, (label, kind, uses, note) in CHOICES.items():
+            missing = [f for f in uses if not MODEL_FILES[f][1].exists()]
+            out.append({'id': k, 'label': label, 'note': note, 'available': not missing, 'kind': kind, 'steps': PAPER_STEPS[kind],
+                        'sec': SEC_PER_STEP[kind], 'get': ' '.join(GET[f] for f in missing if f in GET)})
+        return out
 
     def model(self, key):
         if key not in self.models:
@@ -153,8 +178,9 @@ class Engine:
         return self.models[key]
 
     # ---- inputs: each returns (cloudy tensor, reference uint8 HxWx4 or None, notes)
-    def from_sentinel2(self, folder, normalize=True):
+    def from_sentinel2(self, folder, normalize=True, nir=True):
         x = np.load(folder / 'cloudy.npy'); y = np.load(folder / 'clear.npy')
+        if not nir: x[..., 3] = x[..., :3].mean(-1)   # 'color only': brightness instead of near-infrared
         if not normalize:   # fixed scale: reflectance 0..0.3 -> 0..255
             fx = np.clip(x / 0.3 * 255, 0, 255); fy = np.clip(y / 0.3 * 255, 0, 255)
         else:

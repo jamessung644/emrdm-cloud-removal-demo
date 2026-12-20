@@ -8,20 +8,25 @@
 
 **Remove thin clouds from satellite images in your browser, on your own computer.**
 
+[![Try it online](https://img.shields.io/badge/try%20it-Hugging%20Face-ff9d00)](https://huggingface.co/spaces/jamessung/emrdm-cloud-removal)
 [![Paper: CVPR 2025](https://img.shields.io/badge/paper-CVPR%202025-1f6feb)](https://arxiv.org/abs/2503.23717)
 [![Weights: 157 MB](https://img.shields.io/badge/weights-157%20MB-2da44e)](https://github.com/jamessung644/emrdm-cloud-removal-demo/releases/tag/v1.0)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776ab)](requirements.txt)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-6e7781)](LICENSE)
 
-[Quick start](#quick-start) · [Results](#results-and-limits) · [Scores](#scores-on-cuhk-cr1) · [한국어](#한국어) · [繁體中文](#繁體中文)
+[Try it online](https://huggingface.co/spaces/jamessung/emrdm-cloud-removal) · [Quick start](#quick-start) · [Official and ours](#official-and-our-model-side-by-side) · [Results](#results-and-limits) · [Scores](#scores-on-cuhk-cr1) · [한국어](#한국어) · [繁體中文](#繁體中文)
 
 </div>
 
 This is a PyTorch demo of **EMRDM**, a diffusion model for **satellite image cloud removal** ([Liu et al., CVPR 2025](https://arxiv.org/abs/2503.23717)). I trained the model again from scratch on the CUHK-CR1 thin cloud dataset. The trained weights are included, and you do not need a GPU.
 
+The page compares the **official** model (the authors' weights) with **our** reproduction, side by side and with the same noise. You can also [try it online](https://huggingface.co/spaces/jamessung/emrdm-cloud-removal) without installing anything.
+
 <p align="center">
-  <img src="docs/emrdm-cloud-removal-demo-screenshot.jpg" width="720" alt="Cloud removal demo in the browser: a cloudy Sentinel-2 image of Taipei on the left and the result of the EMRDM diffusion model on the right">
+  <img src="docs/emrdm-cloud-removal-demo-screenshot.jpg" width="720" alt="Cloud removal demo in the browser: the official EMRDM and our reproduction side by side on a cloudy Sentinel-2 image of Taipei, each with three photos">
 </p>
+
+*Comparison 2 in Taipei. Both sides also use the authors' 3-photo model (see [below](#official-and-our-model-side-by-side)).*
 
 ## Quick start
 
@@ -40,20 +45,56 @@ bash run_demo.command
 The first run installs the packages and downloads the model weights (157 MB). Then the page opens at http://127.0.0.1:7861. Press Ctrl+C in the terminal to stop.
 
 1. Pick one of the four Sentinel-2 images, or upload your own.
-2. Press **Remove clouds**. A single run takes about 8 seconds on an Apple M5. "Mean of 4" takes four times as long.
+2. Choose a comparison and press **Remove clouds**. A single run of one model takes about 8 seconds on an Apple M5, or 26 seconds with 3 photos. "Mean of 4" takes four times as long.
 3. Drag the handle in **Result · before/after** to compare.
+
+The first install has only our model. To see both models side by side, download the authors' weights too and restart the demo:
+
+```bash
+.venv/bin/python get_weights.py --official
+```
+
+On Windows, use `.venv\Scripts\python` instead of `.venv/bin/python`.
 
 While the model works, the page shows that the AI is running, the current step and the time left:
 
 <p align="center">
-  <img src="docs/emrdm-cloud-removal-demo-ai-running.jpg" width="560" alt="The demo while the AI is running: step 2 of 4, with the noisy sampler state and the first clear-sky estimate">
+  <img src="docs/emrdm-cloud-removal-demo-ai-running.jpg" width="560" alt="The demo while the AI is running: the official EMRDM at step 3 of 4 and our model waiting, both from the same noise">
 </p>
 
 ### Use your own satellite image
 
-Upload a color (RGB) image as PNG or JPG. Add the near-infrared (NIR) image of the same scene if you have it. The model was trained with NIR, so results without it are unreliable, and the page shows a warning. Images are cropped to a square and resized to 256×256.
+Upload a color (RGB) image as PNG or JPG. Add the near-infrared (NIR) image of the same scene if you have it. The model was trained with NIR, so results without it are unreliable. Without a NIR image only comparison 1 can run. Images are cropped to a square and resized to 256×256.
 
 Your images stay on your computer. The server only listens on 127.0.0.1.
+
+## Official and our model, side by side
+
+Each comparison runs two models with the same input and the same noise.
+
+| Comparison | What both models read | Weights to download |
+|---|---|---|
+| **1. EMRDM** | one photo, color only: the near-infrared band is replaced by the brightness of the photo | `--official`, 626 MB |
+| **2. EMRDM + 3 photos** | RGB + NIR from three dates (Taipei, Yunlin, Zhongli) | `--official --three`, 3 GB |
+| **3. EMRDM + NIR** | one photo, RGB + NIR: the setting of the paper | `--official`, 626 MB |
+
+![Official EMRDM and our reproduction in three comparisons for Taipei, Zhongli and Yunlin: color only, with three photos, and with near-infrared](docs/official-and-reproduced-emrdm-three-comparisons.jpg)
+
+PSNR in dB under thick cloud, average of four noise seeds (exploratory, three places). The clear photo used for the scores is from another date.
+
+| Place | Cloudy photo | One color | 1. Official | 1. Ours | 2. Official | 2. Ours | 3. Official | 3. Ours | 3 photos alone |
+|---|---|---|---|---|---|---|---|---|---|
+| Taipei | 13.9 | 22.3 | 22.4 | 22.7 | 25.9 | 25.6 | 22.3 | 22.4 | 27.0 |
+| Yunlin | 19.1 | 24.9 | 22.9 | 23.1 | 26.1 | 25.9 | 22.4 | 22.6 | 26.4 |
+| Zhongli | 12.3 | 23.2 | 22.0 | 22.2 | 26.6 | 26.4 | 21.6 | 21.1 | 27.0 |
+
+- **The two models are close.** Before the test I set a rule: less than 0.5 dB apart in all three places. Comparisons 1 and 2 pass. Comparison 3 just misses it, with 0.504 dB in Zhongli.
+- **One photo is not enough under thick cloud.** In comparisons 1 and 3, both models score about the same as or lower than painting the clouds with one color.
+- **NIR did not raise these scores.** Thick cloud hides the ground from near-infrared too.
+- **NIR helps under thin cloud.** On 38 CUHK-CR1 test photos that were not in the training data, it added 3.4 dB to the official model and 3.3 dB to ours. Both models were trained with NIR, so this does not show how good a model trained without it would be.
+- **Comparison 2 is my own combination**, with no new training. The one-photo model cleans the cloudy parts of three photos, then the authors' 3-photo model joins them. Both sides use the same 3-photo model, and that model alone scored higher.
+
+The online version gives the same pictures: no pixel value differed by more than 1 of 255 levels on the example places (Chrome on an Apple M5, single runs). The test scripts are in its [`tools/`](https://huggingface.co/spaces/jamessung/emrdm-cloud-removal/tree/main/tools) folder.
 
 ## Results and limits
 
@@ -87,15 +128,7 @@ I then trained on CUHK-CR2 (thick clouds) first and on CUHK-CR1 after that, with
 - They use more training data than the paper, so this does not show that they are better than the paper's model.
 - **The weights in this repository are the first model** (seed 3407), not the later one.
 
-### Compare with the authors' weights (optional)
-
-```bash
-.venv/bin/python get_weights.py --official
-```
-
-This downloads 626 MB from the authors' Google Drive. Restart the demo, and both models run side by side from the same noise.
-
-### Photo + radar and 3 photos (optional, exploratory)
+### Other models: photo + radar and 3 photos alone (optional, exploratory)
 
 The authors also released two models that read more than one photo. The demo can run them on the included places.
 
@@ -134,7 +167,8 @@ The model has 39.13 million parameters and reads four bands: red, green, blue an
 | `demo/app.py`, `demo/engine.py`, `demo/static/` | Local web page and server (Python standard library only) |
 | `emrdm_network.py`, `emrdm_inference.py` | Network and sampler |
 | `emrdm_sar.py`, `emrdm_mtc.py`, `demo/extra_models.py` | The optional radar and 3-photo models |
-| `demo/extra_inputs/` | Their prepared Sentinel-1 and Sentinel-2 inputs |
+| `demo/combine.py` | EMRDM + 3 photos: the one-photo model first, then the 3-photo model |
+| `demo/extra_inputs/` | Prepared Sentinel-1 and Sentinel-2 inputs, with the Sentinel-2 scene classes of the three dates |
 | `image_io.py` | Image loading for the CUHK-CR1 format |
 | `get_weights.py` | Downloads the weights and checks their SHA-256 |
 
@@ -144,9 +178,13 @@ The model has 39.13 million parameters and reads four bands: red, green, blue an
 
 **위성사진 구름 제거 데모**입니다. CVPR 2025 논문 EMRDM을 CUHK-CR1 데이터셋으로 처음부터 다시 학습해 재현했고, 학습한 가중치도 함께 제공합니다. 위의 명령어 세 줄을 실행하면 브라우저에서 바로 쓸 수 있고, GPU가 없어도 됩니다. 옅은 구름은 일부 걷히지만 두꺼운 구름은 남습니다.
 
+화면에서는 **공식 모델**과 **직접 학습한 모델**을 같은 노이즈로 나란히 비교합니다. 비교는 세 가지입니다: ① 사진 1장(색만), ② 날짜가 다른 사진 3장, ③ 사진 1장 + 근적외선(논문과 같은 조건). 설치 없이 [온라인 데모](https://huggingface.co/spaces/jamessung/emrdm-cloud-removal)로도 볼 수 있습니다.
+
 ## 繁體中文
 
 這是**衛星影像去雲**的示範程式。我用 CUHK-CR1 資料集從頭訓練，重現了 CVPR 2025 論文 EMRDM，並附上訓練好的權重。執行上面三行指令，就能在瀏覽器中使用，不需要 GPU。薄雲可以去除一部分，但厚雲仍會留下。
+
+頁面會用相同的雜訊，並排比較**官方模型**和**我重新訓練的模型**。共有三組比較：① 一張影像（只有顏色）、② 三個日期的影像、③ 一張影像加近紅外光（與論文相同的設定）。不用安裝，也可以使用[線上示範](https://huggingface.co/spaces/jamessung/emrdm-cloud-removal)。
 
 ## About
 

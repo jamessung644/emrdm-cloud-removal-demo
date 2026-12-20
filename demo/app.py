@@ -14,10 +14,12 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import numpy as np
+import torch
 from PIL import Image
 
-from engine import (METHODS, MODEL_FILES, PAPER_STEPS, ROOT, SEED_STEP, Engine, kind_of, png, psnr4, restore_steps,
+from engine import (CHOICES, GROUPS, METHODS, PAPER_STEPS, ROOT, SEED_STEP, Engine, kind_of, png, psnr4, restore_steps,
                     to_uint8)
+from combine import clean_photos
 from extra_models import kinds, load_input, restore_three_steps
 
 DEMO = ROOT / 'demo'
@@ -138,41 +140,79 @@ def run(req):
     return res
 
 
+def color_input(req, cloudy):
+    """The same photo without near-infrared: the mean of R, G and B takes its place before the brightness is matched."""
+    src, normalize = req['source'], bool(req.get('normalize', True))
+    if src['type'] != 'example':
+        return engine.from_upload(base64.b64decode(src['rgb'].split(',', 1)[-1]), None, normalize)[0]
+    if src['id'].startswith('s2:'):
+        return engine.from_sentinel2(DEMO / 'internet_images' / src['id'][3:], normalize, nir=False)[0]
+    x = cloudy.clone(); x[:, 3] = x[:, :3].mean(1)
+    return x
+
+
 class Job:
     """One model's input, number of steps and display for this run."""
 
-    def __init__(self, model, req, cloudy, steps):
-        self.model, self.kind = model, kind_of(model)
+    def __init__(self, model, req, cloudy, ref, ref_label, steps):
+        label, self.kind, self.uses, _ = CHOICES[model]
+        self.model, self.place, self.clean_steps = model, req['source'].get('id', '').partition(':')[2], steps
         self.steps = PAPER_STEPS[self.kind] if steps == 4 else steps   # '4' on the page means the paper setting
-        self.info = {'id': model, 'label': MODEL_FILES[model][0], 'kind': self.kind, 'steps': self.steps}
+        self.info = {'id': model, 'label': label, 'kind': self.kind, 'steps': self.steps}
         self.view = to_uint8
         if self.kind == 'photo':
             self.tensors = (cloudy,)
             return
-        src = req['source']; place = src.get('id', '').partition(':')[2]
-        if src['type'] != 'example' or self.kind not in kinds(place):
-            raise ValueError(f'{MODEL_FILES[model][0]} has no prepared input for this image.')
-        d = load_input(self.kind, place)
+        if self.kind == 'color':
+            self.tensors = (color_input(req, cloudy),)
+            self.info.update(input=self.urls(to_uint8(self.tensors[0]), split), ref_label=ref_label)
+            if ref is not None:
+                self.info['ref'] = self.urls(ref, split)
+            return
+        if req['source']['type'] != 'example' or self.kind not in kinds(self.place):
+            raise ValueError(f'{label} has no prepared input for this image.')
+        d = load_input('three' if self.kind == 'mix' else self.kind, self.place)
         self.tensors, self.view = d['tensors'], d['view']
         self.info.update(input=self.urls(d['input'], split), ref=self.urls(d['ref'], split), ref_label=d['ref_label'],
                          figs=[{'src': jpg_url(a, 92), 'cap': cap} for a, cap in d['figs']])
 
+    def clean(self, seed):
+        """EMRDM + 3 photos, first part: work events while the one-photo model cleans the three photos."""
+        steps = clean_photos(engine.models[self.uses[0]], self.place, seed, self.clean_steps)
+        while True:
+            try:
+                yield next(steps)
+            except StopIteration as e:
+                self.tensors = (torch.from_numpy(e.value)[None],)
+                return
+
     def generator(self, seed):
-        net = engine.models[self.model]
-        if self.kind == 'three':
+        net = engine.models[self.uses[-1]]
+        if self.kind in ('three', 'mix'):
             return restore_three_steps(net, self.tensors[0], seed=seed, num_steps=self.steps)
         cond = self.tensors[1] if self.kind == 'radar' else None
         return restore_steps(net, self.tensors[0], seed=seed, num_steps=self.steps, cond=cond)
 
     def urls(self, img, how=split_jpg):
-        """The three-photo model gives no near-infrared band, so its 'nir' picture is null."""
-        if self.kind == 'three':
-            img = img[..., [0, 1, 2, 0]]
-        rgb, nir = how(img)
-        return {'rgb': rgb, 'nir': None if self.kind == 'three' else nir}
+        """The 3-photo model gives no near-infrared band and 'color only' has no real one, so their 'nir' picture is null."""
+        no_nir = self.kind in ('three', 'mix', 'color')
+        rgb, nir = how(img[..., [0, 1, 2, 0]] if no_nir else img)
+        return {'rgb': rgb, 'nir': None if no_nir else nir}
 
 
+SCORE = 'Score under thick cloud (PSNR, mean of 4 runs), official and ours: '
 NOTES = {
+    'color': 'EMRDM, color only: the near-infrared band is replaced by the brightness of the photo. This is not the setting of the paper. '
+             'Both models were trained with near-infrared, so this shows what they do without it. ' + SCORE
+             + 'Taipei 22.4 and 22.7 dB; Yunlin 22.9 and 23.1 dB; Zhongli 22.0 and 22.2 dB.',
+    'mix': 'EMRDM + 3 photos (my combination, no new training): the one-photo model first cleans the cloudy parts of three photos, then '
+           'the EMRDM authors’ 3-photo model joins them. Both sides use the same 3-photo model. ' + SCORE
+           + 'Taipei 25.9 and 25.6 dB; Yunlin 26.1 and 25.9 dB; Zhongli 26.6 and 26.4 dB. '
+           'The 3-photo model alone scored higher: Taipei 27.0 dB, Yunlin 26.4 dB, Zhongli 27.0 dB.',
+    'photo': 'EMRDM + NIR: one photo with color and near-infrared, the setting of the paper. Thick cloud also hides the ground from '
+             'near-infrared, so one photo is not enough there. ' + SCORE + 'Taipei 22.3 and 22.4 dB; Yunlin 22.4 and 22.6 dB; '
+             'Zhongli 21.6 and 21.1 dB. That is not higher than with color only. Near-infrared helps under thin cloud: on 38 CUHK-CR1 '
+             'test photos it added 3.4 dB to the official model and 3.3 dB to ours.',
     'radar': 'Photo + radar (exploratory): the authors’ weights. It reads the photo before atmospheric correction (13 bands) and a '
              'Sentinel-1 radar image. In our check it cleared only semi-transparent cloud. Under dense cloud the picture is blurry '
              'and should not be trusted: painting the cloud with the mean color already gave a large part of the gain, and '
@@ -186,7 +226,7 @@ NOTES = {
 def stream(req):
     """Generator of page events. Models alternate update by update and share the seed, so they start from the same noise."""
     available = {m['id'] for m in engine.model_list() if m['available']}
-    models = [m for m in req.get('models', ['ours_s3407', 'official']) if m in available]
+    models = [m for m in req.get('models', ['official_nir', 'ours_nir']) if m in available]
     if not models:
         raise ValueError('Select at least one model.')
     method = req.get('method', 'mean4'); samples = METHODS[method]
@@ -194,12 +234,17 @@ def stream(req):
     if steps not in (4, 8, 16, 32):
         raise ValueError('Steps must be one of 4, 8, 16, 32.')
     cloudy, ref, ref_label, scene, eff_seed, notes = prepare(req)
-    jobs = {m: Job(m, req, cloudy, steps) for m in models}
+    jobs = {m: Job(m, req, cloudy, ref, ref_label, steps) for m in models}
     used = {j.kind for j in jobs.values()}
-    if len([m for m in models if jobs[m].kind == 'photo']) >= 2:
-        notes.insert(0, 'Both one-photo models start from the same input and the same noise (same seed), so their differences '
-                        'come from the weights.')
-    notes += [NOTES[k] for k in ('radar', 'three') if k in used] + ([NOTES['mixed']] if len(used) > 1 else [])
+    with_dates = [j for j in jobs.values() if j.kind in ('three', 'mix')]
+    for j in with_dates[1:]:
+        j.info.pop('figs')   # the same three photos are already shown
+    if len(models) >= 2 and len(used) == 1:
+        notes.insert(0, 'Both models start from the same input and the same noise (same seed), so their differences come from the weights.')
+    is_s2 = req['source']['type'] == 'example' and scene is None   # the scores in NOTES are from these places
+    notes += [NOTES[k] if is_s2 else NOTES[k].split(SCORE)[0].strip() for k in ('color', 'mix', 'photo', 'three', 'radar') if k in used and (is_s2 or k != 'photo')] + ([NOTES['mixed']] if len(used) > 1 else [])
+    if scene is not None and 'color' in used:
+        notes.append('PSNR here also counts the near-infrared band, which these two runs could not see. That alone lowers the score.')
     if steps != 4:
         notes.append(f'{steps} steps is not the paper setting ({" and ".join(sorted({str(PAPER_STEPS[k]) for k in used}))} steps). '
                      'The animation is smoother, but results and scores differ from the paper setting.')
@@ -216,11 +261,20 @@ def stream(req):
         yield {'type': 'work', 'phase': 'wait'}
     try:
         for m in models:
-            if m not in engine.models:
-                yield {'type': 'work', 'phase': 'load', 'model': m}
-                engine.model(m)
+            for f in jobs[m].uses:
+                if f not in engine.models:
+                    yield {'type': 'work', 'phase': 'load', 'model': m}
+                    engine.model(f)
         total = {m: None for m in models}; secs = {m: 0.0 for m in models}
         for j in range(samples):
+            before = dict.fromkeys(models, 0.0)   # seconds of the cleaning, shared out over the steps that follow
+            for m in models:
+                if jobs[m].kind == 'mix':
+                    t0 = time.time(); who = CHOICES[m][0].split(' + ')[0]; part = f' · sample {j + 1} of {samples}' if samples > 1 else ''
+                    for photo, k in jobs[m].clean(eff_seed + j * SEED_STEP):
+                        yield {'type': 'work', 'phase': 'load', 'model': m, 'pill': f'Photo {photo} of 3',
+                               'text': f'AI is running · {who} cleans photo {photo} of 3{part} · step {k} of {steps}'}
+                    before[m] = (time.time() - t0) / jobs[m].steps
             gens = {m: jobs[m].generator(eff_seed + j * SEED_STEP) for m in models}
             for k in range(max(job.steps for job in jobs.values()) + 1):
                 for m in models:
@@ -228,7 +282,7 @@ def stream(req):
                         continue
                     if k > 0:   # step 0 is only the starting noise
                         yield {'type': 'work', 'phase': 'compute', 'model': m, 'sample': j + 1, 'step': k}
-                    t0 = time.time(); rec = next(gens[m]); dt = time.time() - t0; secs[m] += dt
+                    t0 = time.time(); rec = next(gens[m]); dt = time.time() - t0 + (before[m] if k else 0); secs[m] += dt
                     ev = {'type': 'frame', 'model': m, 'sample': j + 1, 'step': k, 'sigma': round(rec['sigma'], 4), 'seconds': round(dt, 2)}
                     job = jobs[m]
                     ev['state'] = job.urls(job.view(rec['state']))
@@ -247,12 +301,11 @@ def stream(req):
                    'psnr': round(psnr4(finals[m], ref), 3) if scene is not None else None}
     finally:
         engine.lock.release()
-    pair = [m for m in models if jobs[m].kind == 'photo']
-    if len(pair) >= 2:
-        a, b = pair[:2]
+    if len(models) >= 2 and jobs[models[0]].kind == jobs[models[1]].kind:
+        a, b = models[:2]
         diff = np.clip(np.abs(finals[a].astype(int) - finals[b].astype(int)) * 4, 0, 255).astype(np.uint8)
-        yield {'type': 'diff', 'a': a, 'b': b, 'label': f'|{MODEL_FILES[a][0].split(" (")[0]} − {MODEL_FILES[b][0].split(" (")[0]}| ×4',
-               'image': dict(zip(('rgb', 'nir'), split(diff))), 'mean_abs': round(float(np.abs(finals[a].astype(float) - finals[b]).mean()), 2)}
+        yield {'type': 'diff', 'a': a, 'b': b, 'label': f'|{CHOICES[a][0].split(" (")[0]} − {CHOICES[b][0].split(" (")[0]}| ×4',
+               'image': jobs[a].urls(diff, split), 'mean_abs': round(float(np.abs(finals[a].astype(float) - finals[b]).mean()), 2)}
     yield {'type': 'done', 'seconds': round(time.time() - t_all, 1)}
 
 
@@ -268,7 +321,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == '/api/examples':
             return self._send(200, [{**e, 'thumb': THUMBS.get(e['id'])} for e in EXAMPLES])
         if self.path == '/api/models':
-            return self._send(200, {'device': engine.device, 'models': engine.model_list(), 'methods': list(METHODS)})
+            return self._send(200, {'device': engine.device, 'models': engine.model_list(), 'groups': GROUPS, 'methods': list(METHODS)})
         self._send(404, {'error': 'not found'})
 
     def do_HEAD(self):

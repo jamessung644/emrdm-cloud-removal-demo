@@ -240,6 +240,13 @@ input[type=range] { accent-color:var(--accent); }
   .runbox { width:100%; margin-left:0; }
   .run { flex:1; }
 }
+.groups { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:10px; padding-top:6px; padding-bottom:6px; }
+.group { display:flex; flex-direction:column; gap:2px; padding:10px 14px; border:1px solid var(--line); border-radius:12px; background:#fff; text-align:left; cursor:pointer; box-shadow:var(--shadow); }
+.group:hover:not(:disabled) { border-color:var(--line2); }
+.group[aria-pressed=true] { border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent), var(--shadow); }
+.group:disabled { cursor:not-allowed; opacity:.5; }
+.group b { font-size:14.5px; font-weight:650; } .group span { font-size:12.5px; color:var(--muted); }
+@media (max-width:900px) { .groups { grid-template-columns:repeat(2, minmax(0, 1fr)); } }
 </style>
 </head>
 <body>
@@ -264,9 +271,11 @@ input[type=range] { accent-color:var(--accent); }
     <label class="filebtn" id="rgbDrop"><input type="file" id="rgbFile" accept="image/*" class="vh"><span class="fbt">Choose color (RGB) image</span><span class="fbn" id="rgbName">Required · or drop a file here</span></label>
     <label class="filebtn" id="nirDrop"><input type="file" id="nirFile" accept="image/*" class="vh"><span class="fbt">Choose near-infrared (NIR) image</span><span class="fbn" id="nirName">Optional · same scene, same size</span></label>
     <button type="button" class="linkbtn" id="clearUp" hidden>Clear</button>
-    <p class="uphint">Without NIR, the RGB brightness is used instead (approximation). Images are center-cropped to a square and resized to 256×256.</p>
+    <p class="uphint">Without a NIR image only <b>1. EMRDM</b> can run. The 3-photo and radar models only work for the example places. Images are center-cropped to a square and resized to 256×256.</p>
   </div>
 </section>
+
+<section class="wrap groups" id="groups" role="group" aria-label="Comparison"></section>
 
 <section class="wrap controls" aria-label="Settings">
   <div class="ctl"><span class="lbl">Models</span><div class="chips" id="models"></div></div>
@@ -304,7 +313,7 @@ input[type=range] { accent-color:var(--accent); }
       <p class="sub2" id="emptySub"></p>
       <ol class="howto">
         <li>Pick an image above.</li>
-        <li>Choose the models and the sampling mode. Default: our model, mean of 4. <b>Photo + radar</b> and <b>3 photos</b> read extra data that is prepared for the example places. The official weights are an optional download (see the README).</li>
+        <li>Choose a comparison. Each one runs the <b>official</b> EMRDM and <b>our</b> reproduction side by side, with the same noise. A grey one needs an optional download or does not fit the image. <b>Single</b> is fast. <b>Mean of 4</b> runs the AI four times and averages the results.</li>
         <li>Press <b>Remove clouds</b>. Each step appears as soon as it is computed. With two models, both start from the same noise and take turns.</li>
         <li>When it finishes, the process replays like a GIF. Click a small picture to change the large view. In <b>Result · before/after</b>, drag the handle to compare.</li>
       </ol>
@@ -367,7 +376,7 @@ const COL_HTML = `
   </div>
 </div>`;
 
-let EX = [], MODELS = {};
+let EX = [], MODELS = {}, GROUPS = [], group = null;
 const COLOR = {};
 let selected = null, method = 'mean4', steps = 4, band = 'rgb', view = 'state', cmpX = 50, cmpLeft = 'input', speed = 400;
 let upRGB = null, upNIR = null, upURL = null;
@@ -387,7 +396,7 @@ const refLabel = (m) => m.ref_label || S.start.ref_label;
 const running = () => ctrl !== null;
 const chosen = () => [...document.querySelectorAll('#models .chip[aria-pressed="true"]')].filter((b) => b.dataset.ok).map((b) => b.dataset.id);
 const uploadSig = () => (upRGB ? [upRGB.name, upRGB.size, upRGB.lastModified, upNIR ? `${upNIR.name}:${upNIR.size}` : ''].join('|') : '');
-const keyOf = (id) => (id === 'upload' ? 'upload|' + uploadSig() : id);
+const keyOf = (id) => (id === 'upload' ? 'upload|' + uploadSig() : id) + '|' + group;
 const readFile = (f) => new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => bad(r.error); r.readAsDataURL(f); });
 function setSrc(img, src) { if (src && img.getAttribute('src') !== src) img.src = src; }
 function setStatus(text, err, ok) { $('status').textContent = text; $('status').classList.toggle('err', !!err); $('status').classList.toggle('ok', !!ok); }
@@ -410,18 +419,26 @@ async function init() {
   }
   $('deviceText').textContent = m.device === 'mps' ? 'Apple GPU (MPS)' : m.device.toUpperCase();
   $('device').classList.toggle('on', m.device !== 'cpu');
-  m.models.forEach((x, i) => { COLOR[x.id] = PALETTE[i % PALETTE.length]; });
+  m.models.forEach((x) => { COLOR[x.id] = { official: PALETTE[1], ours: PALETTE[0], three: PALETTE[2], radar: PALETTE[3] }[x.id.split('_')[0]] || PALETTE[4]; });
   for (const x of m.models) {
     MODELS[x.id] = x;
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'chip'; b.dataset.id = x.id; b.dataset.avail = x.available ? '1' : '';
     b.style.setProperty('--c', COLOR[x.id]);
-    b.setAttribute('aria-pressed', String(x.available && (x.id === 'ours_s3407' || x.id === 'official')));
+    b.setAttribute('aria-pressed', 'false');
     b.innerHTML = '<span class="mdot"></span><span class="cl"></span><svg class="ck" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5"/></svg>';
     b.querySelector('.cl').textContent = short(x.label) + (x.available ? '' : ' (optional, not downloaded)');
     b.addEventListener('click', () => { b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true')); updateEta(); });
     $('models').appendChild(b);
   }
+  GROUPS = m.groups;
+  for (const g of GROUPS) {
+    const b = document.createElement('button'), t = document.createElement('b'), s = document.createElement('span');
+    b.type = 'button'; b.className = 'group'; b.dataset.id = g.id; t.textContent = g.title; s.textContent = g.sub; b.append(t, s);
+    b.addEventListener('click', () => { if (!running() && group !== g.id) { setGroup(g.id); stopTimer(); S = RUNS[keyOf(selected)] || null; updateEta(); showStage(); } });
+    $('groups').appendChild(b);
+  }
+  setGroup(GROUPS[0].id);
   EX = ex;
   for (const e of EX) {
     const b = document.createElement('button');
@@ -437,8 +454,15 @@ async function init() {
     b.addEventListener('click', () => select(e.id));
     $('strip').insertBefore(b, $('uploadCard'));
   }
-  select(EX.length ? EX[0].id : 'upload');
+  select('s2:taipei');
   updateEta();
+}
+
+function setGroup(id) {
+  group = id;
+  document.querySelectorAll('#groups .group').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.id === id)));
+  const ids = GROUPS.find((g) => g.id === id).ids;
+  document.querySelectorAll('#models .chip').forEach((c) => { const on = ids.includes(c.dataset.id); c.hidden = !on; c.setAttribute('aria-pressed', String(on && !!c.dataset.avail)); });
 }
 
 function select(id) {
@@ -453,20 +477,30 @@ function select(id) {
     ? 'CUHK-CR1 test images are already the same kind as the training data, so brightness matching is not used.'
     : 'Rescales Sentinel-2 and uploaded images to the brightness range of the CUHK-CR1 training images.';
   stopTimer();
+  updateChips();   // may change the comparison
   S = RUNS[keyOf(id)] || null;
-  updateChips(); updateEta();
+  updateEta();
   showStage();
 }
 
-/* the radar and 3-photo models only work where their extra input was prepared */
+/* the radar and 3-photo models only work where their extra input was prepared; NIR needs a near-infrared picture */
 function updateChips() {
   const e = EX.find((x) => x.id === selected);
   for (const x of Object.values(MODELS)) {
-    const b = chip(x.id), fits = x.kind === 'photo' || (!!e && (e.extra || []).includes(x.kind));
-    b.dataset.ok = x.available && fits ? '1' : '';
+    const b = chip(x.id), fits = x.kind === 'color' || (x.kind === 'photo' ? !!e || !!upNIR : !!e && (e.extra || []).includes(x.kind));
+    b.dataset.ok = x.available && fits ? '1' : ''; b.dataset.fits = fits ? '1' : '';
     b.disabled = running() || !b.dataset.ok;
-    b.title = x.label + (x.note ? '\n' + x.note : '') + (x.available && !fits ? '\nNo prepared input for this image.' : '');
+    b.title = x.label + (x.note ? '\n' + x.note : '') + (!fits ? '\n' + (x.kind === 'photo' ? 'Add a near-infrared image first.' : 'No prepared input for this image.') : '') + (x.get ? `\nNot downloaded yet: .venv/bin/python get_weights.py ${x.get}` : '');
   }
+  const ok = (g) => g.ids.some((id) => chip(id).dataset.ok);
+  for (const g of GROUPS) {
+    const b = document.querySelector(`#groups .group[data-id="${g.id}"]`);
+    b.dataset.ok = ok(g) ? '1' : ''; b.disabled = running() || !ok(g);
+    const get = ok(g) ? [] : g.ids.filter((id) => chip(id).dataset.fits && MODELS[id].get).map((id) => MODELS[id].get).sort((p, q) => p.length - q.length);
+    b.querySelector('span').textContent = get.length ? `Not downloaded: get_weights.py ${get[0]}` : g.sub;
+    b.title = ok(g) ? '' : get.length ? `Run .venv/bin/python get_weights.py ${get[0]} and restart the demo.` : g.id === 'nir' ? 'Add a near-infrared image first.' : 'Not available for this image.';
+  }
+  if (!ok(GROUPS.find((g) => g.id === group))) setGroup((GROUPS.find(ok) || GROUPS[0]).id);
 }
 
 function showStage() {
@@ -534,6 +568,7 @@ function buildStage() {
     col.querySelector('.cmprange').value = cmpX;
     cols.appendChild(col);
   });
+  $('bandSeg').hidden = !st.models.some((m) => m.kind === 'photo' || m.kind === 'radar');   // the others give no near-infrared picture
   const mode = st.samples > 1 ? `mean of ${st.samples}` : 'single run';
   const all = [...new Set(st.models.map((m) => m.steps))].sort((a, b) => a - b).join(' or ');
   $('runInfo').textContent = `This result: ${mode} · ${all} steps${st.steps !== 4 ? ' (not the paper setting)' : ''} · sampling seed ${st.seed}`;
@@ -586,7 +621,7 @@ function renderCol(mid, live) {
     q('.cmpL').textContent = useRef ? short(refLabel(m)) : 'Cloudy input';
     q('.cmpR').textContent = 'Result' + (st.samples > 1 ? (fin ? ` · mean of ${st.samples}` : ` · mean ${res.sample}/${st.samples}`) : '');
   }
-  if (band === 'nir' && m.kind === 'three') vt.textContent += ' · color only';
+  if (band === 'nir' && ['three', 'mix', 'color'].includes(m.kind)) vt.textContent += ' · color only';
   img.alt = vt.textContent;
   // timeline and header
   col.querySelectorAll('.tseg').forEach((s, i) => { s.classList.toggle('got', i < fr.length && i !== idx); s.classList.toggle('cur', i === idx); });
@@ -601,12 +636,12 @@ function renderCol(mid, live) {
 }
 
 function renderExtras() {
-  const st = S.start, photo = st.models.some((m) => m.kind === 'photo'), box = $('moreFigs');
+  const st = S.start, one = st.models.find((m) => m.kind === 'photo' || m.kind === 'color'), photo = !!one, box = $('moreFigs');
   $('inFig').hidden = !photo;
-  setSrc($('inImg'), pick(st.input));
+  if (photo) setSrc($('inImg'), pick(inputOf(one)));
   $('inCap').textContent = 'Cloudy input (exactly what the model gets)' + (st.psnr_input != null ? ` · PSNR ${st.psnr_input} dB` : '');
   $('refFig').hidden = !st.ref || !photo;
-  if (st.ref) { setSrc($('refImg'), pick(st.ref)); $('refCap').textContent = st.ref_label; }
+  if (st.ref && photo) { setSrc($('refImg'), pick(refOf(one))); $('refCap').textContent = st.ref_label; }
   if (box.dataset.run !== String(S.t0)) {   // extra inputs and clear photos of the radar and 3-photo models
     box.dataset.run = S.t0; box.textContent = '';
     for (const m of st.models) if (m.figs) {
@@ -653,7 +688,7 @@ function setProgress() {
 function workText(w) {
   const st = S.start, who = w.model ? short(st.models.find((m) => m.id === w.model).label) : '';
   if (w.phase === 'wait') return 'Waiting… the AI is busy with another run.';
-  if (w.phase === 'load') return `Loading the AI model (${who})…`;
+  if (w.phase === 'load') return w.text || `Loading the AI model (${who})…`;
   return 'AI is running' + (st.models.length > 1 ? ` · ${who}` : '') + (st.samples > 1 ? ` · sample ${w.sample} of ${st.samples}` : '') + ` · step ${w.step} of ${mod(w.model).steps}`;
 }
 function renderWork() {
@@ -666,7 +701,7 @@ function renderWork() {
     const mine = !!w && w.model === m.id, pill = col.querySelector('.workpill');
     col.querySelector('.big').classList.toggle('working', mine);
     pill.hidden = !w;
-    if (w) pill.textContent = !mine ? 'Waiting' : w.phase === 'load' ? 'Loading AI model' : 'AI working';
+    if (w) pill.textContent = !mine ? 'Waiting' : w.phase === 'load' ? w.pill || 'Loading AI model' : 'AI working';
     const now = mine && w.phase === 'compute' ? (w.sample - 1) * per(m) + w.step : -1;
     col.querySelectorAll('.tseg').forEach((s, i) => s.classList.toggle('now', i === now && i >= S.frames[m.id].length));
   }
@@ -782,6 +817,7 @@ function setRunning(on) {
   b.classList.toggle('stop', on);
   b.textContent = on ? 'Stop' : 'Remove clouds';
   document.querySelectorAll('#models .chip').forEach((c) => { c.disabled = on || !c.dataset.ok; });
+  document.querySelectorAll('#groups .group').forEach((c) => { c.disabled = on || !c.dataset.ok; });
   document.querySelectorAll('#methodSeg button, #stepSeg button, .pic, #upPanel input, #upPanel button').forEach((x) => { x.disabled = on; });
   $('seed').disabled = on;
   const e = EX.find((x) => x.id === selected);
@@ -795,7 +831,7 @@ function updateEta() {
   const stepsOf = (x) => (steps === 4 ? x.steps : steps), paper = [...new Set(ids.map((id) => MODELS[id].steps))].sort();
   $('eta').textContent = n ? `≈ ${Math.round(ids.reduce((a, id) => a + samples * stepsOf(MODELS[id]) * MODELS[id].sec, 0))} s` : 'Pick a model';
   $('eta').title = ids.map((id) => `${short(MODELS[id].label)}: ${samples} × ${stepsOf(MODELS[id])} steps × ~${MODELS[id].sec} s`).join('\n') + (n ? '\n(measured on an Apple M5)' : '');
-  $('stepNote').textContent = steps !== 4 ? 'Not the paper setting' : paper.some((k) => k !== 4) ? `Paper setting (${paper.join(' or ')})` : 'Paper setting';
+  $('stepNote').textContent = steps !== 4 ? 'Not the paper setting' : paper.some((k) => k !== 4) ? `Same steps as the paper (${paper.join(' or ')})` : 'Same steps as the paper';
   $('stepNote').title = 'The paper uses 4 steps for one photo and 5 steps for photo + radar and for 3 photos.';
   $('stepNote').classList.toggle('warn', steps !== 4);
   $('run').disabled = !running() && !n;
